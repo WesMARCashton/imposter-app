@@ -129,6 +129,37 @@
         ]]
       ]
     },
+    scatter: {
+      name: 'Scattergories',
+      players: '2+ players (best with 4\u20138)',
+      goal: 'Score the most points with answers nobody else thought of, and defend them.',
+      sections: [
+        ['Writing', [
+          'Each round the app rolls a letter and deals 10 categories.',
+          'Type one answer per category that starts with that letter, before the timer runs out. Answers stay hidden.',
+          '\u201cThe\u201d, \u201cA\u201d and \u201cAn\u201d at the start don\u2019t count against you.',
+          'Tap \ud83c\udfb2 to mark up to 2 answers as a Stretch: a gamble on something debatable.',
+          'Tap \u201cI\u2019m done\u201d when finished. When everyone\u2019s done (or time\u2019s up), phones buzz and review starts.'
+        ]],
+        ['Review & challenges', [
+          'The app shows one category at a time with everyone\u2019s answers.',
+          'Wrong letter = 0, automatically. The same answer as someone else = 0 for both.',
+          'Think an answer doesn\u2019t fit? Tap \u2694\ufe0f Challenge. The author argues their case out loud.',
+          'Everyone except the author votes \ud83d\udc4d Allow or \ud83d\udc4e Kill. More \ud83d\udc4e than \ud83d\udc4d kills it. Ties go to the author.',
+          'The host moves to the next category, and can close a vote if someone\u2019s away.'
+        ]],
+        ['Scoring', [
+          'Unique answer that survives: 1 point.',
+          'Stretch that survives (challenged or not): 2 points.',
+          'Stretch that gets killed: \u22121 point. Regular answer killed: 0.',
+          'Most points after all rounds wins.'
+        ]],
+        ['Tips', [
+          'Stretch answers you can defend with a straight face.',
+          'Challenge the bold ones. Every Stretch you kill costs them a point.'
+        ]]
+      ]
+    },
     werewolf: {
       name: 'Werewolf',
       players: '5+ players \u00b7 the app is the narrator',

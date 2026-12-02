@@ -26,6 +26,10 @@
   function render() {
     const y = window.scrollY;
     const focusedId = document.activeElement && document.activeElement.id;
+    try {
+      // A game screen can update itself in place (e.g. to keep the keyboard up while typing)
+      if (VIEWS[state.view] && VIEWS[state.view].update && VIEWS[state.view].update()) return;
+    } catch (e) { /* fall through to a full redraw */ }
     root.innerHTML = '';
     try {
       if (!VIEWS[state.view]) {
@@ -55,8 +59,8 @@
     }
   }
 
-  const GAME_LABELS = { undercover: 'UNDERCOVER', offmap: 'THE WEASEL', clue: 'CLUE', target: 'HIT THE NUMBER', werewolf: 'WEREWOLF', calledshot: 'CALLED SHOT', codenames: 'CODENAMES', coup: 'COUP', liarsdice: 'LIAR\'S DICE' };
-  const GAME_NAMES = { undercover: 'Undercover', offmap: 'The Weasel', clue: 'Clue', target: 'Hit the Number', werewolf: 'Werewolf', calledshot: 'Called Shot', codenames: 'Codenames', coup: 'Coup', liarsdice: 'Liar\'s Dice' };
+  const GAME_LABELS = { undercover: 'UNDERCOVER', offmap: 'THE WEASEL', clue: 'CLUE', target: 'HIT THE NUMBER', werewolf: 'WEREWOLF', calledshot: 'CALLED SHOT', codenames: 'CODENAMES', coup: 'COUP', liarsdice: 'LIAR\'S DICE', scatter: 'SCATTERGORIES' };
+  const GAME_NAMES = { undercover: 'Undercover', offmap: 'The Weasel', clue: 'Clue', target: 'Hit the Number', werewolf: 'Werewolf', calledshot: 'Called Shot', codenames: 'Codenames', coup: 'Coup', liarsdice: 'Liar\'s Dice', scatter: 'Scattergories' };
   const currentGame = () => (state.room && state.room.settings && state.room.settings.game) || 'undercover';
 
   function el(tag, attrs = {}, children = []) {
@@ -197,7 +201,7 @@
     screen([
       brand(),
       el('h1', { text: 'Trust no one.' }),
-      el('p', { text: '9 games: Undercover, The Weasel, Clue, Werewolf, Codenames, Coup, Liar\'s Dice, Hit the Number and Called Shot. Host picks in the lobby. Everyone plays from their own phone.' }),
+      el('p', { text: '10 games: Undercover, The Weasel, Clue, Werewolf, Codenames, Coup, Liar\'s Dice, Scattergories, Hit the Number and Called Shot. Host picks in the lobby. Everyone plays from their own phone.' }),
       el('div', { class: 'stack top' }, [
         el('button', { class: 'primary', text: 'Host a Game', onclick: () => { state.view = 'host-name'; render(); } }),
         el('button', { class: 'secondary', text: 'Join a Game', onclick: () => { state.view = 'join-name'; render(); } }),
@@ -285,7 +289,7 @@
     children.push(list);
 
     const game = currentGame();
-    const minPlayers = game === 'werewolf' ? 5 : game === 'codenames' ? 4 : (game === 'calledshot' || game === 'coup' || game === 'liarsdice') ? 2 : 3;
+    const minPlayers = game === 'werewolf' ? 5 : game === 'codenames' ? 4 : (game === 'calledshot' || game === 'coup' || game === 'liarsdice' || game === 'scatter') ? 2 : 3;
     const startBtn = (label) => el('div', { class: 'stack top' }, [
       room.players.length < minPlayers ? el('p', { text: `Need at least ${minPlayers} players to start.` }) : null,
       el('button', {
@@ -317,6 +321,23 @@
       children.push(el('p', { class: 'center-note', text: '2\u20136 players (best with 4\u20135). Everyone starts with 2 secret cards and 2 coins.' }));
       if (room.players.length > 6) children.push(el('p', { class: 'error-text', text: 'Coup supports up to 6 players.' }));
       children.push(startBtn('Start Coup'));
+    } else if (isHost && game === 'scatter') {
+      const sc = room.settings.scatter || { rounds: 3, time: 180 };
+      const set = (patch) => updateSettings({ scatter: { ...sc, ...patch } });
+      children.push(el('div', { class: 'settings-row' }, [
+        el('div', {}, [el('div', { class: 'label', text: 'Rounds' }), el('div', { class: 'sub', text: 'New letter + 10 categories each round' })]),
+        el('div', { class: 'stepper' }, [
+          el('button', { class: 'secondary small', text: '\u2212', onclick: () => set({ rounds: Math.max(1, sc.rounds - 1) }) }),
+          el('span', { class: 'val', text: sc.rounds }),
+          el('button', { class: 'secondary small', text: '+', onclick: () => set({ rounds: Math.min(5, sc.rounds + 1) }) })
+        ])
+      ]));
+      children.push(el('div', { class: 'settings-row' }, [el('div', {}, [el('div', { class: 'label', text: 'Writing time' })])]));
+      const tt = el('div', { class: 'diff-tabs' });
+      [[90, '1:30'], [120, '2:00'], [180, '3:00'], [240, '4:00']].forEach(([v, label]) => tt.appendChild(el('button', { class: sc.time === v ? 'active' : '', text: label, onclick: () => set({ time: v }) })));
+      children.push(tt);
+      children.push(el('div', { style: 'height:12px' }));
+      children.push(startBtn('Start Scattergories'));
     } else if (isHost && game === 'liarsdice') {
       const ld = room.settings.liarsdice || { dice: 5, wild: true };
       const set = (patch) => updateSettings({ liarsdice: { ...ld, ...patch } });
@@ -680,6 +701,7 @@
     if (room.round.game === 'codenames') return 'codenames';
     if (room.round.game === 'coup') return 'coup';
     if (room.round.game === 'liarsdice') return 'liarsdice';
+    if (room.round.game === 'scatter') return 'scatter';
     return room.round.phase || 'reveal';
   }
 
