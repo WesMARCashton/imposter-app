@@ -12,6 +12,7 @@ const calledshot = require('./games/calledshot');
 const codenames = require('./games/codenames');
 const coup = require('./games/coup');
 const liarsdice = require('./games/liarsdice');
+const scatter = require('./games/scatter');
 
 const app = express();
 const server = http.createServer(app);
@@ -25,7 +26,8 @@ calledshot.init(io);
 codenames.init(io);
 coup.init(io);
 liarsdice.init(io);
-const MODULES = { offmap, clue, target, werewolf, calledshot, codenames, coup, liarsdice };
+scatter.init(io, (code) => broadcastRoom(code));
+const MODULES = { offmap, clue, target, werewolf, calledshot, codenames, coup, liarsdice, scatter };
 const GAMES = ['undercover', ...Object.keys(MODULES)];
 const moduleOf = (room) => room && room.round && MODULES[room.round.game];
 
@@ -95,7 +97,7 @@ io.on('connection', (socket) => {
       code,
       hostId: playerId,
       phase: 'lobby',
-      settings: { game: 'undercover', imposterCount: 1, mrWhite: false, difficulty: 'medium', offmap: offmap.defaultSettings(), clue: clue.defaultSettings(), target: target.defaultSettings(), werewolf: werewolf.defaultSettings(), calledshot: calledshot.defaultSettings(), liarsdice: liarsdice.defaultSettings() },
+      settings: { game: 'undercover', imposterCount: 1, mrWhite: false, difficulty: 'medium', offmap: offmap.defaultSettings(), clue: clue.defaultSettings(), target: target.defaultSettings(), werewolf: werewolf.defaultSettings(), calledshot: calledshot.defaultSettings(), liarsdice: liarsdice.defaultSettings(), scatter: scatter.defaultSettings() },
       players: [{ id: playerId, name: name.trim().slice(0, 20), connected: true, socketId: socket.id }],
       round: null
     };
@@ -158,6 +160,7 @@ io.on('connection', (socket) => {
     if (settings.werewolf) room.settings.werewolf = werewolf.sanitizeSettings(settings.werewolf);
     if (settings.calledshot) room.settings.calledshot = calledshot.sanitizeSettings(settings.calledshot);
     if (settings.liarsdice) room.settings.liarsdice = liarsdice.sanitizeSettings(settings.liarsdice);
+    if (settings.scatter) room.settings.scatter = scatter.sanitizeSettings(settings.scatter);
     const maxImposters = Math.max(1, Math.floor(room.players.length / 3));
     room.settings.imposterCount = Math.min(Math.max(1, settings.imposterCount || 1), maxImposters);
     room.settings.mrWhite = !!settings.mrWhite;
@@ -323,6 +326,27 @@ io.on('connection', (socket) => {
     if (cb) cb(res);
     broadcastRoom(d.code);
   });
+  // Scattergories. Answers are saved quietly (no broadcast) so typing doesn't redraw everyone's screen.
+  socket.on('sc_answer', (d) => {
+    const room = d && rooms[d.code];
+    if (!room || !room.round || room.round.game !== 'scatter') return;
+    scatter.setAnswer(room, d.playerId, d.idx, d.text);
+  });
+  socket.on('sc_stretch', (d, cb) => {
+    const room = d && rooms[d.code];
+    if (!room || !room.round || room.round.game !== 'scatter') return;
+    const res = scatter.toggleStretch(room, d.playerId, d.idx) || {};
+    cb && cb(res);
+    scatter.resendPrivate(room, d.playerId);
+  });
+  modAction('scatter', 'sc_done', (room, d) => { scatter.setAll(room, d.playerId, d.answers); scatter.markDone(room, d.playerId, d.done); });
+  modAction('scatter', 'sc_endwrite', (room) => scatter.endWriting(room), true);
+  modAction('scatter', 'sc_challenge', (room, d) => scatter.challenge(room, d.playerId, d.author));
+  modAction('scatter', 'sc_vote', (room, d) => scatter.vote(room, d.playerId, d.v));
+  modAction('scatter', 'sc_closevote', (room) => scatter.closeVote(room), true);
+  modAction('scatter', 'sc_nextcat', (room) => scatter.nextCategory(room), true);
+  modAction('scatter', 'sc_prevcat', (room) => scatter.prevCategory(room), true);
+  modAction('scatter', 'sc_nextround', (room) => scatter.nextRound(room), true);
   modAction('liarsdice', 'ld_liar', (room, d) => liarsdice.callLiar(room, d.playerId));
   modAction('liarsdice', 'ld_next', (room, d, isHost) => { if (isHost || room.round.reveal && room.round.reveal.loserId === d.playerId) liarsdice.nextRound(room); });
 
