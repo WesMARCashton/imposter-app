@@ -13,6 +13,7 @@ const codenames = require('./games/codenames');
 const coup = require('./games/coup');
 const liarsdice = require('./games/liarsdice');
 const scatter = require('./games/scatter');
+const auth = require('./auth');
 
 const app = express();
 const server = http.createServer(app);
@@ -31,6 +32,9 @@ const MODULES = { offmap, clue, target, werewolf, calledshot, codenames, coup, l
 const GAMES = ['undercover', ...Object.keys(MODULES)];
 const moduleOf = (room) => room && room.round && MODULES[room.round.game];
 
+app.set('trust proxy', 1);
+auth.init();
+app.use(auth.router());
 app.use(express.static(path.join(__dirname, '..', 'public')));
 app.get('/health', (req, res) => res.json({ status: 'ok' }));
 
@@ -89,7 +93,11 @@ function findRoomByPlayer(playerId) {
 }
 
 io.on('connection', (socket) => {
-  socket.on('create_room', ({ name }, cb) => {
+  // Signed-in players always use their saved display name.
+  socket.data.userP = auth.userFromCookie(socket.handshake.headers.cookie);
+  socket.on('create_room', async ({ name }, cb) => {
+    const u = await socket.data.userP;
+    if (u) name = u.name;
     if (!name || !name.trim()) return cb({ ok: false, error: 'Name required' });
     const code = genCode();
     const playerId = genId();
@@ -108,7 +116,9 @@ io.on('connection', (socket) => {
     broadcastRoom(code);
   });
 
-  socket.on('join_room', ({ code, name }, cb) => {
+  socket.on('join_room', async ({ code, name }, cb) => {
+    const u = await socket.data.userP;
+    if (u) name = u.name;
     code = (code || '').toUpperCase().trim();
     const room = rooms[code];
     if (!room) return cb({ ok: false, error: 'Room not found' });

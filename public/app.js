@@ -12,7 +12,9 @@
     peeking: false,
     peekModalOpen: false,
     error: '',
-    voteTarget: null
+    voteTarget: null,
+    me: null, // signed-in Google player {email, name, theme, admin}
+    googleClientId: null
   };
 
   // ---- persistence for reconnect ----
@@ -23,18 +25,47 @@
   }
   function clearSession() { localStorage.removeItem('undercover_session'); }
 
-  // Personal themes by player name (Steve, Wes, Neil, Kyle, Mo and variations like "PH Steve").
-  const NAME_THEMES = [
-    ['steve', /stev/i],
-    ['wes', /\bwes/i],
-    ['neil', /\bne(i|a)l/i],
-    ['kyle', /\bkyle/i],
-    ['mo', /\bmo(e)?\b/i]
-  ];
+  // Personal background: preassigned to the signed-in Google account. Guests get the default look.
   function applyNameTheme() {
-    const me = state.room && state.room.players && state.room.players.find(p => p.id === state.playerId);
-    const hit = me && NAME_THEMES.find(([, re]) => re.test(me.name));
-    if (hit) document.body.dataset.theme = hit[0]; else delete document.body.dataset.theme;
+    const t = state.me && state.me.theme;
+    if (t) document.body.dataset.theme = t; else delete document.body.dataset.theme;
+  }
+
+  // ---- Google sign-in ----
+  let gisLoaded = false;
+  function loadGoogle() {
+    if (!state.googleClientId || gisLoaded) return;
+    gisLoaded = 'loading';
+    const sc = document.createElement('script');
+    sc.src = 'https://accounts.google.com/gsi/client'; sc.async = true;
+    sc.onload = () => {
+      try {
+        google.accounts.id.initialize({ client_id: state.googleClientId, ux_mode: 'redirect', login_uri: location.origin + '/auth/google' });
+        gisLoaded = true; render();
+      } catch (e) { gisLoaded = false; }
+    };
+    sc.onerror = () => { gisLoaded = false; };
+    document.head.appendChild(sc);
+  }
+  function googleButton() {
+    const box = el('div', { class: 'gsi-box' });
+    if (gisLoaded === true && window.google) {
+      try { google.accounts.id.renderButton(box, { theme: 'filled_black', size: 'large', shape: 'pill', text: 'signin_with', width: 300 }); } catch (e) { /* ignore */ }
+    } else box.appendChild(el('p', { class: 'center-note', text: 'Loading Google sign-in\u2026' }));
+    return box;
+  }
+  async function loadMe() {
+    try {
+      const [cfg, me] = await Promise.all([fetch('/api/config').then(r => r.json()), fetch('/api/me', { cache: 'no-store' }).then(r => r.json())]);
+      state.googleClientId = cfg.googleClientId; state.me = me.user;
+    } catch (e) { /* offline: stay guest */ }
+    const q = new URLSearchParams(location.search).get('signin');
+    if (q) {
+      if (q === 'failed') state.error = 'Google sign-in didn\u2019t work. Try again, or play as a guest.';
+      history.replaceState(null, '', '/');
+    }
+    if (!state.me) loadGoogle();
+    render();
   }
 
   function render() {
@@ -213,16 +244,100 @@
   const VIEWS = {};
 
   VIEWS.home = function () {
+    const me = state.me;
+    const actions = me ? [
+      el('button', { class: 'primary', text: 'Host a Game', onclick: () => createRoom(me.name) }),
+      el('button', { class: 'secondary', text: 'Join a Game', onclick: () => { state.view = 'join-name'; state.error = ''; render(); } }),
+      el('button', { class: 'ghost', text: 'How to play', onclick: () => showHelp() })
+    ] : [
+      el('button', { class: 'primary', text: 'Host a Game', onclick: () => { state.view = 'host-name'; state.error = ''; render(); } }),
+      el('button', { class: 'secondary', text: 'Join a Game', onclick: () => { state.view = 'join-name'; state.error = ''; render(); } }),
+      el('button', { class: 'ghost', text: 'How to play', onclick: () => showHelp() })
+    ];
     screen([
       brand(),
-      el('h1', { text: 'Trust no one.' }),
+      el('h1', { text: me ? 'Hey ' + me.name + '.' : 'Trust no one.' }),
       el('p', { text: '10 games: Undercover, The Weasel, Clue, Werewolf, Codenames, Coup, Liar\'s Dice, Scattergories, Hit the Number and Called Shot. Host picks in the lobby. Everyone plays from their own phone.' }),
+      me ? el('div', { class: 'account-bar' }, [
+        el('span', { text: 'Signed in as ' + me.email }),
+        el('button', { class: 'ghost small', text: 'Profile', onclick: () => { state.view = 'profile'; state.error = ''; render(); } })
+      ]) : null,
+      !me && state.googleClientId ? el('div', { class: 'signin-block' }, [
+        googleButton(),
+        el('p', { class: 'center-note', text: 'Sign in to keep your name and your background. Or just play as a guest below.' }),
+        el('a', { class: 'privacy-link', href: '/privacy.html', text: 'Privacy' })
+      ]) : null,
+      el('div', { class: 'error-text', text: state.error }),
+      el('div', { class: 'stack top' }, actions)
+    ]);
+  };
+
+  function createRoom(name) {
+    socket.emit('create_room', { name }, (res) => {
+      if (!res.ok) { state.error = res.error; render(); return; }
+      state.code = res.code; state.playerId = res.playerId; state.isHost = true;
+      saveSession(); state.view = 'lobby'; state.error = ''; render();
+    });
+  }
+
+  VIEWS.profile = function () {
+    const me = state.me;
+    if (!me) { state.view = 'home'; VIEWS.home(); return; }
+    const input = el('input', { type: 'text', id: 'profile-name', maxlength: '20', placeholder: 'Display name' });
+    input.value = me.name;
+    const THEME_NAMES = { steve: 'Black & gold football', wes: 'Orange & black hockey', neil: 'Blue & red football', kyle: 'Red, black & gold hockey', mo: 'Cookies, donuts & \ud83d\udca9' };
+    screen([
+      brand(),
+      el('h2', { text: 'Your profile' }),
+      el('p', { class: 'sub', text: me.email }),
+      el('div', { class: 'label', text: 'Display name' }),
+      input,
+      el('button', {
+        class: 'primary', text: 'Save name', onclick: async () => {
+          const r = await fetch('/api/me', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: input.value }) }).then(x => x.json()).catch(() => ({ error: 'Couldn\u2019t save' }));
+          if (r.error) { state.error = r.error; render(); return; }
+          state.me = r.user; state.error = 'Saved \u2713'; render();
+        }
+      }),
+      el('div', { class: 'error-text', text: state.error }),
+      el('div', { class: 'label', style: 'margin-top:18px', text: 'Background' }),
+      el('p', { text: me.theme ? THEME_NAMES[me.theme] || me.theme : 'Default (assigned by the admin)' }),
       el('div', { class: 'stack top' }, [
-        el('button', { class: 'primary', text: 'Host a Game', onclick: () => { state.view = 'host-name'; render(); } }),
-        el('button', { class: 'secondary', text: 'Join a Game', onclick: () => { state.view = 'join-name'; render(); } }),
-        el('button', { class: 'ghost', text: 'How to play', onclick: () => showHelp() })
+        me.admin ? el('button', { class: 'secondary', text: 'Assign backgrounds (admin)', onclick: () => { state.view = 'admin'; state.error = ''; render(); } }) : null,
+        el('button', {
+          class: 'ghost', text: 'Sign out', onclick: async () => {
+            await fetch('/auth/logout', { method: 'POST' }).catch(() => {});
+            try { if (window.google) google.accounts.id.disableAutoSelect(); } catch (e) { /* ignore */ }
+            location.href = '/';
+          }
+        }),
+        el('button', { class: 'ghost', text: 'Back', onclick: () => { state.view = 'home'; state.error = ''; render(); } })
       ])
     ]);
+  };
+
+  VIEWS.admin = function () {
+    const box = el('div', { class: 'admin-list' }, [el('p', { class: 'center-note', text: 'Loading\u2026' })]);
+    screen([
+      brand(),
+      el('h2', { text: 'Assign backgrounds' }),
+      el('p', { class: 'sub', text: 'Players show up here after they sign in once.' }),
+      box,
+      el('div', { class: 'stack top' }, [el('button', { class: 'ghost', text: 'Back', onclick: () => { state.view = 'profile'; render(); } })])
+    ]);
+    fetch('/api/admin/players', { cache: 'no-store' }).then(r => r.json()).then(d => {
+      box.innerHTML = '';
+      if (d.error) { box.appendChild(el('p', { class: 'error-text', text: d.error })); return; }
+      d.players.forEach(p => {
+        const sel = el('select', { class: 'admin-theme' });
+        [['', 'Default'], ...d.themes.map(t => [t, t[0].toUpperCase() + t.slice(1) + '\u2019s'])].forEach(([v, label]) => { const o = el('option', { value: v, text: label }); if ((p.theme || '') === v) o.selected = true; sel.appendChild(o); });
+        sel.addEventListener('change', async () => {
+          await fetch('/api/admin/theme', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: p.email, theme: sel.value }) });
+          if (state.me && p.email === state.me.email) { state.me.theme = sel.value || null; applyNameTheme(); }
+        });
+        box.appendChild(el('div', { class: 'admin-row' }, [el('div', {}, [el('div', { class: 'admin-name', text: p.display_name }), el('div', { class: 'sub', text: p.email })]), sel]));
+      });
+    }).catch(() => { box.innerHTML = ''; box.appendChild(el('p', { class: 'error-text', text: 'Couldn\u2019t load players.' })); });
   };
 
   VIEWS['host-name'] = function () {
@@ -253,11 +368,12 @@
   VIEWS['join-name'] = function () {
     const codeInput = el('input', { type: 'text', class: 'code', placeholder: 'CODE', maxlength: '5' });
     const nameInput = el('input', { type: 'text', placeholder: 'Your name', maxlength: '20' });
+    if (state.me) nameInput.value = state.me.name;
     screen([
       brand(),
       el('h2', { text: 'Join a game' }),
-      el('p', { text: 'Enter the room code shown on the host\u2019s screen.' }),
-      codeInput, nameInput,
+      el('p', { text: state.me ? 'Enter the room code. You\u2019ll join as ' + state.me.name + '.' : 'Enter the room code shown on the host\u2019s screen.' }),
+      codeInput, state.me ? null : nameInput,
       el('div', { class: 'error-text', text: state.error }),
       el('div', { class: 'stack top' }, [
         el('button', {
@@ -734,6 +850,7 @@
   window.App = { socket, state, root, el, render, brand, buildPeekCard, appendPeekFab, VIEWS, GAME_NAMES };
 
   render();
+  loadMe();
 
   // Register service worker for installability
   if ('serviceWorker' in navigator) {
