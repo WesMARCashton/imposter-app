@@ -23,7 +23,15 @@
   }
   function clearSession() { localStorage.removeItem('undercover_session'); }
 
+  // Steve mode: anyone whose name contains "stev" (Steve, Steven, Stevie, PH Steve...) gets the rainbow treatment.
+  function applyNameTheme() {
+    const me = state.room && state.room.players && state.room.players.find(p => p.id === state.playerId);
+    const steve = !!(me && /stev/i.test(me.name));
+    document.body.classList.toggle('steve-mode', steve);
+  }
+
   function render() {
+    try { applyNameTheme(); } catch (e) { /* cosmetic only */ }
     const y = window.scrollY;
     const focusedId = document.activeElement && document.activeElement.id;
     try {
@@ -332,10 +340,18 @@
           el('button', { class: 'secondary small', text: '+', onclick: () => set({ rounds: Math.min(5, sc.rounds + 1) }) })
         ])
       ]));
-      children.push(el('div', { class: 'settings-row' }, [el('div', {}, [el('div', { class: 'label', text: 'Writing time' })])]));
-      const tt = el('div', { class: 'diff-tabs' });
-      [[90, '1:30'], [120, '2:00'], [180, '3:00'], [240, '4:00']].forEach(([v, label]) => tt.appendChild(el('button', { class: sc.time === v ? 'active' : '', text: label, onclick: () => set({ time: v }) })));
-      children.push(tt);
+      const mmss = (t) => Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0');
+      const step = (d) => set({ time: Math.min(600, Math.max(30, sc.time + d)) });
+      children.push(el('div', { class: 'settings-row' }, [el('div', {}, [el('div', { class: 'label', text: 'Writing time' }), el('div', { class: 'sub', text: 'Anything from 0:30 to 10:00' })])]));
+      children.push(el('div', { class: 'settings-row sc-time-row' }, [
+        el('div', { class: 'stepper sc-time' }, [
+          el('button', { class: 'secondary small', text: '\u221230s', onclick: () => step(-30) }),
+          el('button', { class: 'secondary small', text: '\u2212', onclick: () => step(-15) }),
+          el('span', { class: 'val', text: mmss(sc.time) }),
+          el('button', { class: 'secondary small', text: '+', onclick: () => step(15) }),
+          el('button', { class: 'secondary small', text: '+30s', onclick: () => step(30) })
+        ])
+      ]));
       children.push(el('div', { style: 'height:12px' }));
       children.push(startBtn('Start Scattergories'));
     } else if (isHost && game === 'liarsdice') {

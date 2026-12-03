@@ -10,6 +10,7 @@ const MIN_PLAYERS = 2;
 const NUM_CATS = 10;
 const MAX_STRETCH = 2;
 const MAX_LEN = 40;
+const MAX_CHALLENGES = 3; // per player, per round
 
 let io = null;
 let broadcast = () => {};
@@ -19,7 +20,7 @@ function sanitizeSettings(s) {
   s = s || {};
   const rounds = parseInt(s.rounds, 10);
   const time = parseInt(s.time, 10);
-  return { rounds: rounds >= 1 && rounds <= 5 ? rounds : 3, time: [90, 120, 180, 240].includes(time) ? time : 180 };
+  return { rounds: rounds >= 1 && rounds <= 5 ? rounds : 3, time: time >= 30 && time <= 600 ? Math.round(time / 15) * 15 : 180 };
 }
 const socketOf = (room, id) => { const p = room.players.find(x => x.id === id); return p && p.socketId; };
 const shuffle = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -69,6 +70,7 @@ function newRound(room) {
   r.answers = Object.fromEntries(r.order.map(id => [id, Array(NUM_CATS).fill('')]));
   r.stretch = Object.fromEntries(r.order.map(id => [id, []]));
   r.done = [];
+  r.chLeft = Object.fromEntries(r.order.map(id => [id, MAX_CHALLENGES]));
   r.phase = 'writing';
   r.endsAt = Date.now() + r.time * 1000;
   r.review = null;
@@ -146,6 +148,8 @@ function challenge(room, id, authorId) {
   if (!r.answers[id]) return;
   const e = entryOf(r, r.review.ci, authorId);
   if (!e || !e.valid || e.status) return;
+  if (!(r.chLeft[id] > 0)) return;
+  r.chLeft[id]--;
   r.review.challenge = { authorId, by: id, votes: {} };
   r.review.challenge.votes[id] = 'reject';
   maybeResolve(room);
@@ -266,6 +270,8 @@ function publicState(room) {
     letter: r.letter,
     cats: r.cats,
     maxStretch: MAX_STRETCH,
+    maxChallenges: MAX_CHALLENGES,
+    chLeft: r.chLeft || {},
     endsAt: r.endsAt,
     serverNow: Date.now(),
     players: r.order.map(id => ({ id, name: r.names[id], done: (r.done || []).includes(id) })),

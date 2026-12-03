@@ -144,7 +144,7 @@
         ['Review & challenges', [
           'The app shows one category at a time with everyone\u2019s answers.',
           'Wrong letter = 0, automatically. The same answer as someone else = 0 for both.',
-          'Think an answer doesn\u2019t fit? Tap \u2694\ufe0f Challenge. The author argues their case out loud.',
+          'Think an answer doesn\u2019t fit? Tap \u2694\ufe0f Challenge. The author argues their case out loud. You get 3 challenges per round, so pick your battles.',
           'Everyone except the author votes \ud83d\udc4d Allow or \ud83d\udc4e Kill. More \ud83d\udc4e than \ud83d\udc4d kills it. Ties go to the author.',
           'The host moves to the next category, and can close a vote if someone\u2019s away.'
         ]],
