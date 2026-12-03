@@ -23,11 +23,18 @@
   }
   function clearSession() { localStorage.removeItem('undercover_session'); }
 
-  // Steve mode: anyone whose name contains "stev" (Steve, Steven, Stevie, PH Steve...) gets the rainbow treatment.
+  // Personal themes by player name (Steve, Wes, Neil, Kyle, Mo and variations like "PH Steve").
+  const NAME_THEMES = [
+    ['steve', /stev/i],
+    ['wes', /\bwes/i],
+    ['neil', /\bne(i|a)l/i],
+    ['kyle', /\bkyle/i],
+    ['mo', /\bmo(e)?\b/i]
+  ];
   function applyNameTheme() {
     const me = state.room && state.room.players && state.room.players.find(p => p.id === state.playerId);
-    const steve = !!(me && /stev/i.test(me.name));
-    document.body.classList.toggle('steve-mode', steve);
+    const hit = me && NAME_THEMES.find(([, re]) => re.test(me.name));
+    if (hit) document.body.dataset.theme = hit[0]; else delete document.body.dataset.theme;
   }
 
   function render() {
