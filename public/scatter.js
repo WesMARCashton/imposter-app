@@ -139,6 +139,7 @@
       if (e.stretch) badges.push(badge('🎲 stretch', 'stretch'));
       if (e.status === 'upheld') badges.push(badge(`✅ survived ${e.tally.keep}–${e.tally.reject}`, 'good'));
       if (e.status === 'rejected') badges.push(badge(`❌ killed ${e.tally.reject}–${e.tally.keep}`, 'bad'));
+      const left = r.chLeft[ctx.me] || 0;
       const canChallenge = !c && !mine && e.valid && !e.status && !!e.text;
       list.appendChild(el('div', { class: 'sc-entry' + (e.status === 'rejected' || !e.valid ? ' dead' : '') + (c && c.authorId === e.id ? ' hot' : '') }, [
         el('div', { class: 'sc-entry-main' }, [
@@ -148,7 +149,7 @@
         ]),
         el('div', { class: 'sc-entry-side' }, [
           el('div', { class: 'sc-pts' + (e.pts < 0 ? ' neg' : e.pts === 0 ? ' zero' : ''), text: ptsText(e.pts) }),
-          canChallenge ? el('button', { class: 'sc-ch-btn', text: '⚔️ Challenge', onclick: () => { if (confirm(`Challenge ${e.name}’s “${e.text}”?`)) emit('sc_challenge', { author: e.id }); } }) : null
+          canChallenge ? el('button', { class: 'sc-ch-btn' + (left ? '' : ' used'), disabled: left ? null : 'disabled', text: left ? `⚔️ Challenge (${left})` : 'No challenges left', onclick: () => { if (confirm(`Challenge ${e.name}’s “${e.text}”?`)) emit('sc_challenge', { author: e.id }); } }) : null
         ])
       ]));
     });
@@ -161,6 +162,7 @@
       out.push(nb);
       if (v.ci > 0 && !c) out.push(el('button', { class: 'ghost small', text: '← Previous category', onclick: () => emit('sc_prevcat') }));
     } else out.push(note(c ? 'Settle the challenge first.' : 'Challenge anything fishy. The host moves to the next category.'));
+    out.push(note(`You have ${r.chLeft[ctx.me] || 0} of ${r.maxChallenges} challenges left this round.`));
     return out;
   };
 

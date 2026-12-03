@@ -742,3 +742,33 @@ input#tg-guess { font-family: var(--font-display); font-size: 32px; text-align: 
 .sc-recap-row span:last-child { text-align: right; }
 .sc-recap-row.dim { color: var(--muted); }
 .sc-head .label-sm { margin: 0 0 2px; }
+.sc-ch-btn.used, .sc-ch-btn:disabled { border-color: var(--line); color: var(--muted); }
+.sc-time-row { justify-content: center; }
+.sc-time { gap: 8px; }
+.sc-time button { padding: 6px 10px; font-size: 15px; }
+.sc-time .val { min-width: 52px; font-size: 22px; }
+
+/* ---- Steve mode 🦄🌈 ---- */
+body.steve-mode {
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Ctext x='10' y='45' font-size='34'%3E%F0%9F%A6%84%3C/text%3E%3Ctext x='68' y='105' font-size='30'%3E%F0%9F%8C%88%3C/text%3E%3Ctext x='78' y='38' font-size='18'%3E%E2%9C%A8%3C/text%3E%3Ctext x='18' y='100' font-size='16'%3E%F0%9F%92%96%3C/text%3E%3C/svg%3E"),
+    linear-gradient(160deg, #ff7eb9, #ffb86b, #fff27a, #7affb2, #7ad7ff, #b48bff, #ff7eb9);
+  background-attachment: fixed;
+  background-size: 120px 120px, 100% 100%;
+  animation: steve-drift 18s linear infinite;
+}
+@keyframes steve-drift { from { background-position: 0 0, 0 0; } to { background-position: 120px 240px, 0 0; } }
+body.steve-mode #app::before {
+  content: '🦄 STEVE MODE 🦄';
+  display: block; text-align: center; padding: 8px 0 0;
+  font-family: var(--font-display); font-weight: 800; font-size: 18px; letter-spacing: 0.12em;
+  color: #fff; text-shadow: 0 2px 0 #ff4fa3, 0 0 12px rgba(255,255,255,0.8);
+}
+body.steve-mode .screen {
+  background: rgba(20, 23, 28, 0.86);
+  border-radius: 22px;
+  margin: 10px auto 14px;
+  width: calc(100% - 20px);
+  box-shadow: 0 0 0 3px rgba(255,255,255,0.6), 0 10px 30px rgba(0,0,0,0.25);
+}
+@media (prefers-reduced-motion: reduce) { body.steve-mode { animation: none; } }
