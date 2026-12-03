@@ -26,9 +26,35 @@
   function clearSession() { localStorage.removeItem('undercover_session'); }
 
   // Personal background: preassigned to the signed-in Google account. Guests get the default look.
-  function applyNameTheme() {
-    const t = state.me && state.me.theme;
-    if (t) document.body.dataset.theme = t; else delete document.body.dataset.theme;
+  const TK = window.ThemeKit;
+  let appliedTheme = null;
+  function applyNameTheme(force) {
+    let t = state.me && state.me.theme;
+    if (t && TK && TK.LEGACY[t]) t = TK.LEGACY[t];
+    const c = t && TK ? TK.css(t) : null;
+    if (!c) t = null;
+    if (t === appliedTheme && !force) return;
+    appliedTheme = t;
+    const b = document.body;
+    if (c) { b.dataset.theme = t; b.style.backgroundImage = c.backgroundImage; b.style.backgroundSize = c.backgroundSize; }
+    else { delete b.dataset.theme; b.style.backgroundImage = ''; b.style.backgroundSize = ''; }
+  }
+  function themeLabel(id) { const t = TK && TK.byId[id]; return t ? (t.group === 'NFL' || t.group === 'NHL' ? t.group + ' \u00b7 ' : '') + t.label : 'Default'; }
+  // Tile grid of backgrounds. onPick(id|null)
+  function themeGallery(current, onPick) {
+    if (!state.themeTab) state.themeTab = (TK.byId[current] && TK.byId[current].group) || 'NFL';
+    const tabs = el('div', { class: 'diff-tabs theme-tabs' });
+    TK.GROUPS.forEach(g => tabs.appendChild(el('button', { class: g === state.themeTab ? 'active' : '', text: g, onclick: () => { state.themeTab = g; render(); } })));
+    const grid = el('div', { class: 'theme-grid' });
+    const tileFor = (id, label) => {
+      const sw = el('div', { class: 'theme-swatch' });
+      const c = id ? TK.css(id, 60) : null;
+      if (c) { sw.style.backgroundImage = c.backgroundImage; sw.style.backgroundSize = c.backgroundSize; }
+      return el('button', { class: 'theme-tile' + ((current || null) === id ? ' on' : ''), onclick: () => onPick(id) }, [sw, el('div', { class: 'theme-name', text: label })]);
+    };
+    if (state.themeTab === 'Colours') grid.appendChild(tileFor(null, 'Default (dark)'));
+    TK.THEMES.filter(t => t.group === state.themeTab).forEach(t => grid.appendChild(tileFor(t.id, t.label)));
+    return [tabs, grid];
   }
 
   // ---- Google sign-in ----
@@ -285,7 +311,6 @@
     if (!me) { state.view = 'home'; VIEWS.home(); return; }
     const input = el('input', { type: 'text', id: 'profile-name', maxlength: '20', placeholder: 'Display name' });
     input.value = me.name;
-    const THEME_NAMES = { steve: 'Black & gold football', wes: 'Orange & black hockey', neil: 'Blue & red football', kyle: 'Red, black & gold hockey', mo: 'Cookies, donuts & \ud83d\udca9' };
     screen([
       brand(),
       el('h2', { text: 'Your profile' }),
@@ -301,7 +326,13 @@
       }),
       el('div', { class: 'error-text', text: state.error }),
       el('div', { class: 'label', style: 'margin-top:18px', text: 'Background' }),
-      el('p', { text: me.theme ? THEME_NAMES[me.theme] || me.theme : 'Default (assigned by the admin)' }),
+      el('div', { class: 'theme-current', text: 'Now: ' + themeLabel(me.theme) + '. Tap one to switch.' }),
+      ...themeGallery(me.theme, async (id) => {
+        const prev = state.me.theme;
+        state.me.theme = id; applyNameTheme(); render();
+        const r = await fetch('/api/me', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ theme: id }) }).then(x => x.json()).catch(() => ({ error: 'x' }));
+        if (r.error) { state.me.theme = prev; applyNameTheme(); state.error = 'Couldn\u2019t save background'; render(); }
+      }),
       el('div', { class: 'stack top' }, [
         me.admin ? el('button', { class: 'secondary', text: 'Assign backgrounds (admin)', onclick: () => { state.view = 'admin'; state.error = ''; render(); } }) : null,
         el('button', {
@@ -321,7 +352,7 @@
     screen([
       brand(),
       el('h2', { text: 'Assign backgrounds' }),
-      el('p', { class: 'sub', text: 'Players show up here after they sign in once.' }),
+      el('p', { class: 'sub', text: 'Players show up here after they sign in once. They can still change theirs in Profile.' }),
       box,
       el('div', { class: 'stack top' }, [el('button', { class: 'ghost', text: 'Back', onclick: () => { state.view = 'profile'; render(); } })])
     ]);
@@ -330,10 +361,17 @@
       if (d.error) { box.appendChild(el('p', { class: 'error-text', text: d.error })); return; }
       d.players.forEach(p => {
         const sel = el('select', { class: 'admin-theme' });
-        [['', 'Default'], ...d.themes.map(t => [t, t[0].toUpperCase() + t.slice(1) + '\u2019s'])].forEach(([v, label]) => { const o = el('option', { value: v, text: label }); if ((p.theme || '') === v) o.selected = true; sel.appendChild(o); });
+        const cur = (p.theme && TK.LEGACY[p.theme]) || p.theme || '';
+        const def = el('option', { value: '', text: 'Default' }); if (!cur) def.selected = true; sel.appendChild(def);
+        TK.GROUPS.forEach(g => {
+          const og = document.createElement('optgroup'); og.label = g;
+          TK.THEMES.filter(t => t.group === g).forEach(t => { const o = el('option', { value: t.id, text: t.label }); if (cur === t.id) o.selected = true; og.appendChild(o); });
+          sel.appendChild(og);
+        });
         sel.addEventListener('change', async () => {
           await fetch('/api/admin/theme', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: p.email, theme: sel.value }) });
           if (state.me && p.email === state.me.email) { state.me.theme = sel.value || null; applyNameTheme(); }
+          sel.blur();
         });
         box.appendChild(el('div', { class: 'admin-row' }, [el('div', {}, [el('div', { class: 'admin-name', text: p.display_name }), el('div', { class: 'sub', text: p.email })]), sel]));
       });
