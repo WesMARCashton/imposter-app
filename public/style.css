@@ -751,24 +751,8 @@ input#tg-guess { font-family: var(--font-display); font-size: 32px; text-align: 
 /* ---- Personal themes (by player name) ---- */
 body[data-theme] { background-attachment: fixed; background-size: 120px 120px, 100% 100%; animation: theme-drift 18s linear infinite; }
 @keyframes theme-drift { from { background-position: 0 0, 0 0; } to { background-position: 120px 240px, 0 0; } }
-body[data-theme] #app::before { display: block; width: fit-content; margin: 8px auto 0; padding: 4px 16px; border-radius: 999px; background: rgba(0,0,0,0.6); text-align: center; font-family: var(--font-display); font-weight: 800; font-size: 18px; letter-spacing: 0.12em; color: #fff; }
-body[data-theme] .screen { background: rgba(20, 23, 28, 0.88); border-radius: 22px; margin: 10px auto 14px; width: calc(100% - 20px); }
+body[data-theme] .screen { background: rgba(20, 23, 28, 0.88); border-radius: 22px; margin: 14px auto 14px; width: calc(100% - 20px); }
 @media (prefers-reduced-motion: reduce) { body[data-theme] { animation: none; } }
-body[data-theme='steve'] { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Ctext x='10' y='45' font-size='34'%3E%F0%9F%8F%88%3C/text%3E%3Ctext x='68' y='105' font-size='30'%3E%F0%9F%8F%88%3C/text%3E%3Ctext x='76' y='40' font-size='20'%3E%E2%AD%90%3C/text%3E%3Ctext x='16' y='102' font-size='18'%3E%F0%9F%8F%88%3C/text%3E%3C/svg%3E"), repeating-linear-gradient(135deg, #101820 0 40px, #FFB612 40px 52px, #101820 52px 92px); background-attachment: fixed; background-size: 120px 120px, 100% 100%; }
-body[data-theme='steve'] #app::before { content: '🏈 STEVE MODE 🏈'; text-shadow: 0 2px 0 #FFB612, 0 0 10px rgba(0,0,0,0.6); }
-body[data-theme='steve'] .screen { box-shadow: 0 0 0 3px rgba(255,182,18,0.8), 0 10px 30px rgba(0,0,0,0.3); }
-body[data-theme='wes'] { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Ctext x='10' y='45' font-size='34'%3E%F0%9F%8F%92%3C/text%3E%3Ctext x='68' y='105' font-size='30'%3E%F0%9F%8F%92%3C/text%3E%3Ctext x='76' y='40' font-size='20'%3E%F0%9F%94%A5%3C/text%3E%3Ctext x='16' y='102' font-size='18'%3E%F0%9F%A5%85%3C/text%3E%3C/svg%3E"), linear-gradient(160deg, #F74902 0%, #F74902 45%, #000 45%, #000 55%, #F74902 55%); background-attachment: fixed; background-size: 120px 120px, 100% 100%; }
-body[data-theme='wes'] #app::before { content: '🏒 WES MODE 🏒'; text-shadow: 0 2px 0 #F74902, 0 0 10px rgba(0,0,0,0.6); }
-body[data-theme='wes'] .screen { box-shadow: 0 0 0 3px rgba(247,73,2,0.85), 0 10px 30px rgba(0,0,0,0.3); }
-body[data-theme='neil'] { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Ctext x='10' y='45' font-size='34'%3E%F0%9F%8F%88%3C/text%3E%3Ctext x='68' y='105' font-size='30'%3E%F0%9F%8F%88%3C/text%3E%3Ctext x='76' y='40' font-size='20'%3E%F0%9F%97%BD%3C/text%3E%3Ctext x='16' y='102' font-size='18'%3E%E2%AD%90%3C/text%3E%3C/svg%3E"), linear-gradient(160deg, #0B2265 0%, #0B2265 60%, #A71930 60%, #A71930 70%, #fff 70%, #fff 73%, #0B2265 73%); background-attachment: fixed; background-size: 120px 120px, 100% 100%; }
-body[data-theme='neil'] #app::before { content: '🏈 NEIL MODE 🏈'; text-shadow: 0 2px 0 #A71930, 0 0 10px rgba(0,0,0,0.6); }
-body[data-theme='neil'] .screen { box-shadow: 0 0 0 3px rgba(167,25,48,0.85), 0 10px 30px rgba(0,0,0,0.3); }
-body[data-theme='kyle'] { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Ctext x='10' y='45' font-size='34'%3E%F0%9F%8F%92%3C/text%3E%3Ctext x='68' y='105' font-size='30'%3E%F0%9F%8F%92%3C/text%3E%3Ctext x='76' y='40' font-size='20'%3E%F0%9F%8F%9B%EF%B8%8F%3C/text%3E%3Ctext x='16' y='102' font-size='18'%3E%F0%9F%A5%85%3C/text%3E%3C/svg%3E"), linear-gradient(160deg, #000 0%, #C52032 35%, #C52032 65%, #C2912C 65%, #C2912C 70%, #000 70%); background-attachment: fixed; background-size: 120px 120px, 100% 100%; }
-body[data-theme='kyle'] #app::before { content: '🏒 KYLE MODE 🏒'; text-shadow: 0 2px 0 #C2912C, 0 0 10px rgba(0,0,0,0.6); }
-body[data-theme='kyle'] .screen { box-shadow: 0 0 0 3px rgba(197,32,50,0.85), 0 10px 30px rgba(0,0,0,0.3); }
-body[data-theme='mo'] { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Ctext x='10' y='45' font-size='34'%3E%F0%9F%8D%A9%3C/text%3E%3Ctext x='68' y='105' font-size='30'%3E%F0%9F%8D%AA%3C/text%3E%3Ctext x='76' y='40' font-size='20'%3E%F0%9F%92%A9%3C/text%3E%3Ctext x='16' y='102' font-size='18'%3E%F0%9F%8D%AA%3C/text%3E%3C/svg%3E"), linear-gradient(160deg, #ffd1e8, #ffe7c2, #d9b38c, #ffd1e8); background-attachment: fixed; background-size: 120px 120px, 100% 100%; }
-body[data-theme='mo'] #app::before { content: '🍩 MO MODE 💩'; text-shadow: 0 2px 0 #8B5A2B, 0 0 10px rgba(0,0,0,0.6); }
-body[data-theme='mo'] .screen { box-shadow: 0 0 0 3px rgba(139,90,43,0.8), 0 10px 30px rgba(0,0,0,0.3); }
 
 /* Scattergories: keep letter + timer pinned while scrolling the categories */
 .sc-writing .sc-head { position: sticky; top: 0; z-index: 20; background: var(--bg); margin: 0 -20px 8px; padding: 10px 20px; border-bottom: 1px solid var(--line); }
@@ -785,3 +769,12 @@ body[data-theme] .sc-writing .sc-head { background: rgb(22, 25, 30); border-radi
 .admin-name { font-weight: 600; }
 .admin-theme { background: var(--surface-2); color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 8px; font-size: 15px; }
 .privacy-link { font-size: 12px; color: var(--muted); }
+
+/* ---- Background gallery ---- */
+.theme-tabs { margin-top: 6px; }
+.theme-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 10px 0; }
+.theme-tile { border: 2px solid var(--line); border-radius: 12px; padding: 0; overflow: hidden; background: var(--surface); color: var(--text); text-align: left; cursor: pointer; }
+.theme-tile.on { border-color: var(--amber); box-shadow: 0 0 0 2px var(--amber); }
+.theme-swatch { height: 64px; background-color: var(--surface-2); }
+.theme-name { font-size: 11px; padding: 5px 6px; line-height: 1.2; min-height: 30px; }
+.theme-current { font-size: 13px; color: var(--muted); }

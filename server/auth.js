@@ -3,7 +3,7 @@
 const crypto = require('crypto');
 const express = require('express');
 
-const THEMES = ['steve', 'wes', 'neil', 'kyle', 'mo'];
+const ThemeKit = require('../public/themes.js');
 const CLIENT_ID = process.env.GOOGLE_CLIENT_ID || '';
 const ADMINS = (process.env.ADMIN_EMAILS || 'wesleya@themarcgroupinc.com').toLowerCase().split(',').map(s => s.trim()).filter(Boolean);
 const SESSION_DAYS = 180;
@@ -40,6 +40,10 @@ function init(opts = {}) {
       created_at TIMESTAMPTZ DEFAULT now(),
       last_seen TIMESTAMPTZ DEFAULT now()
     );
+    UPDATE players SET theme = CASE theme
+      WHEN 'steve' THEN 'nfl-pit' WHEN 'wes' THEN 'nhl-phi' WHEN 'neil' THEN 'nfl-nyg'
+      WHEN 'kyle' THEN 'nhl-ott' WHEN 'mo' THEN 'fun-treats' ELSE theme END
+      WHERE theme IN ('steve', 'wes', 'neil', 'kyle', 'mo');
     CREATE TABLE IF NOT EXISTS sessions (
       token TEXT PRIMARY KEY,
       email TEXT NOT NULL REFERENCES players(email) ON DELETE CASCADE,
@@ -91,7 +95,7 @@ function router() {
       await pool.query(
         `INSERT INTO players (email, google_sub, display_name, theme) VALUES ($1, $2, $3, $4)
          ON CONFLICT (email) DO UPDATE SET google_sub = EXCLUDED.google_sub, last_seen = now()`,
-        [email, p.sub, cleanName(p.given_name || p.name || email.split('@')[0]) || 'Player', isAdmin(email) ? 'wes' : null]);
+        [email, p.sub, cleanName(p.given_name || p.name || email.split('@')[0]) || 'Player', isAdmin(email) ? 'nhl-phi' : null]);
       const token = crypto.randomBytes(32).toString('hex');
       await pool.query('INSERT INTO sessions (token, email) VALUES ($1, $2)', [token, email]);
       res.cookie('sid', token, { httpOnly: true, secure: req.secure || req.headers['x-forwarded-proto'] === 'https', sameSite: 'lax', maxAge: SESSION_DAYS * 864e5, path: '/' });
@@ -117,10 +121,20 @@ function router() {
   r.post('/api/me', async (req, res) => {
     const u = await userFromCookie(req.headers.cookie);
     if (!u) return res.status(401).json({ error: 'Not signed in' });
-    const name = cleanName(req.body && req.body.name);
-    if (!name) return res.status(400).json({ error: 'Enter a name' });
-    await pool.query('UPDATE players SET display_name = $1 WHERE email = $2', [name, u.email]);
-    res.json({ user: { ...u, name } });
+    const b = req.body || {};
+    const out = { ...u };
+    if (b.name !== undefined) {
+      const name = cleanName(b.name);
+      if (!name) return res.status(400).json({ error: 'Enter a name' });
+      await pool.query('UPDATE players SET display_name = $1 WHERE email = $2', [name, u.email]);
+      out.name = name;
+    }
+    if (b.theme !== undefined) {
+      const theme = b.theme && ThemeKit.isValid(b.theme) ? b.theme : null;
+      await pool.query('UPDATE players SET theme = $1 WHERE email = $2', [theme, u.email]);
+      out.theme = theme;
+    }
+    res.json({ user: out });
   });
 
   r.get('/api/admin/players', async (req, res) => {
@@ -128,13 +142,13 @@ function router() {
     const u = await userFromCookie(req.headers.cookie);
     if (!u || !u.admin) return res.status(403).json({ error: 'Admins only' });
     const { rows } = await pool.query('SELECT email, display_name, theme, last_seen FROM players ORDER BY last_seen DESC');
-    res.json({ players: rows, themes: THEMES });
+    res.json({ players: rows });
   });
 
   r.post('/api/admin/theme', async (req, res) => {
     const u = await userFromCookie(req.headers.cookie);
     if (!u || !u.admin) return res.status(403).json({ error: 'Admins only' });
-    const theme = THEMES.includes(req.body.theme) ? req.body.theme : null;
+    const theme = ThemeKit.isValid(req.body.theme) ? req.body.theme : null;
     const { rowCount } = await pool.query('UPDATE players SET theme = $1 WHERE email = $2', [theme, String(req.body.email || '').toLowerCase()]);
     res.json({ ok: rowCount === 1 });
   });
@@ -142,4 +156,4 @@ function router() {
   return r;
 }
 
-module.exports = { init, router, userFromCookie, enabled, THEMES, _test: { parseCookies, cleanName } };
+module.exports = { init, router, userFromCookie, enabled, _test: { parseCookies, cleanName } };
