@@ -12,9 +12,13 @@ let broadcast = () => {};
 
 function init(socketIo, broadcastFn) { io = socketIo; broadcast = broadcastFn; }
 // No round timer: the host calls the vote or a majority asks for one.
-function defaultSettings() { return { chaos: false }; }
-function sanitizeSettings(s) { return { chaos: !!(s && s.chaos) }; }
-const CHAOS_DELAY = 10000;     // chaos hits 10s after the tap; a vote opening in that window cancels it
+function defaultSettings() { return { chaos: false, chaosDelay: 10 }; }
+function sanitizeSettings(s) {
+  s = s || {};
+  const d = parseInt(s.chaosDelay, 10);
+  return { chaos: !!s.chaos, chaosDelay: d >= 3 && d <= 20 ? d : 10 };
+}
+// Chaos lands chaosDelay seconds after the tap (host sets 3-20s); a vote opening in that window cancels it.
 const CHAOS_KEEP_ODDS = 0.5;   // the Weasel who causes chaos has a 50% chance of staying the Weasel
 const socketOf = (room, id) => { const p = room.players.find(x => x.id === id); return p && p.socketId; };
 
@@ -84,6 +88,7 @@ function start(room) {
     firstAskerId: nextAsker(room, ids),
     minutes: 0,
     chaosOn: s.chaos,
+    chaosDelay: s.chaosDelay,
     chaosUsed: false,   // tapped (private until it fires)
     chaosFired: false,  // public
     chaosAt: null,
@@ -103,7 +108,7 @@ function sendRole(room, id) {
   const sid = socketOf(room, id);
   if (!sid) return;
   const spy = id === r.spyId;
-  io.to(sid).emit('your_role', { game: 'offmap', spy, location: spy ? null : r.location, job: spy ? null : r.jobs[id], canChaos: spy && r.chaosOn && !r.chaosUsed, chaosAt: r.chaosAt });
+  io.to(sid).emit('your_role', { game: 'offmap', spy, location: spy ? null : r.location, job: spy ? null : r.jobs[id], canChaos: spy && r.chaosOn && !r.chaosUsed, chaosDelay: r.chaosDelay, chaosAt: r.chaosAt });
 }
 
 function resendPrivate(room, id) { if (room.round) sendRole(room, id); }
@@ -131,7 +136,7 @@ function causeChaos(room, playerId) {
     if (room.round !== r || r.phase !== 'play') return;
     fireChaos(room);
     broadcast(room.code);
-  }, CHAOS_DELAY);
+  }, (r.chaosDelay || 10) * 1000);
 }
 
 function fireChaos(room) {
