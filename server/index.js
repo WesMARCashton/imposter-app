@@ -13,6 +13,7 @@ const codenames = require('./games/codenames');
 const coup = require('./games/coup');
 const liarsdice = require('./games/liarsdice');
 const scatter = require('./games/scatter');
+const lying = require('./games/lying');
 const auth = require('./auth');
 
 const app = express();
@@ -28,7 +29,8 @@ codenames.init(io);
 coup.init(io);
 liarsdice.init(io);
 scatter.init(io, (code) => broadcastRoom(code));
-const MODULES = { offmap, clue, target, werewolf, calledshot, codenames, coup, liarsdice, scatter };
+lying.init(io, (code) => broadcastRoom(code));
+const MODULES = { offmap, clue, target, werewolf, calledshot, codenames, coup, liarsdice, scatter, lying };
 const GAMES = ['undercover', ...Object.keys(MODULES)];
 const moduleOf = (room) => room && room.round && MODULES[room.round.game];
 
@@ -105,7 +107,7 @@ io.on('connection', (socket) => {
       code,
       hostId: playerId,
       phase: 'lobby',
-      settings: { game: 'undercover', imposterCount: 1, mrWhite: false, difficulty: 'medium', offmap: offmap.defaultSettings(), clue: clue.defaultSettings(), target: target.defaultSettings(), werewolf: werewolf.defaultSettings(), calledshot: calledshot.defaultSettings(), liarsdice: liarsdice.defaultSettings(), scatter: scatter.defaultSettings() },
+      settings: { game: 'undercover', imposterCount: 1, mrWhite: false, difficulty: 'medium', offmap: offmap.defaultSettings(), clue: clue.defaultSettings(), target: target.defaultSettings(), werewolf: werewolf.defaultSettings(), calledshot: calledshot.defaultSettings(), liarsdice: liarsdice.defaultSettings(), scatter: scatter.defaultSettings(), lying: lying.defaultSettings() },
       players: [{ id: playerId, name: name.trim().slice(0, 20), connected: true, socketId: socket.id }],
       round: null
     };
@@ -171,6 +173,7 @@ io.on('connection', (socket) => {
     if (settings.calledshot) room.settings.calledshot = calledshot.sanitizeSettings(settings.calledshot);
     if (settings.liarsdice) room.settings.liarsdice = liarsdice.sanitizeSettings(settings.liarsdice);
     if (settings.scatter) room.settings.scatter = scatter.sanitizeSettings(settings.scatter);
+    if (settings.lying) room.settings.lying = lying.sanitizeSettings(settings.lying);
     const maxImposters = Math.max(1, Math.floor(room.players.length / 3));
     room.settings.imposterCount = Math.min(Math.max(1, settings.imposterCount || 1), maxImposters);
     room.settings.mrWhite = !!settings.mrWhite;
@@ -299,6 +302,10 @@ io.on('connection', (socket) => {
     fn(room, d, room.hostId === d.playerId);
     broadcastRoom(d.code);
   });
+  modAction('lying', 'lc_openvote', (room) => lying.openVote(room), true);
+  modAction('lying', 'lc_vote', (room, d) => lying.vote(room, d.playerId, d.target));
+  modAction('lying', 'lc_closevote', (room) => lying.closeVote(room), true);
+  modAction('lying', 'lc_next', (room) => lying.next(room), true);
   modAction('werewolf', 'ww_advance', (room) => werewolf.advance(room), true);
   modAction('werewolf', 'ww_night', (room, d) => werewolf.nightPick(room, d.playerId, d.target));
   modAction('werewolf', 'ww_vote', (room, d) => werewolf.dayVote(room, d.playerId, d.target));

@@ -129,6 +129,31 @@
         ]]
       ]
     },
+    lying: {
+      name: 'Lying C*nt',
+      players: '3+ players (best with 5\u20139)',
+      goal: 'Find the one player holding the striped ball, or, if it\u2019s you, survive.',
+      sections: [
+        ['Setup', [
+          'Everyone gets a plain yellow ball. One player secretly gets the striped ball.',
+          'Tap your card to peek at your ball. It hides again after a few seconds.'
+        ]],
+        ['The Peek', [
+          'Each round the app secretly shows one random player another player\u2019s ball.',
+          'Everyone is told a peek happened, but not who got it.',
+          'The peeker can tell the truth, lie, or stay quiet. So can anyone claiming to be the peeker.'
+        ]],
+        ['Each round', [
+          'Talk. Accuse. Defend. Lie.',
+          'Vote someone out. Most votes is out. A tie means nobody goes and you talk again.',
+          'Their ball is revealed to everyone with a dramatic drop: plain or striped.'
+        ]],
+        ['Winning', [
+          'Everyone else wins the moment the striped ball is voted out.',
+          'The striped ball wins by surviving to the final 2.'
+        ]]
+      ]
+    },
     scatter: {
       name: 'Scattergories',
       players: '2+ players (best with 4\u20138)',
