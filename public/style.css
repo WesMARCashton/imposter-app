@@ -834,3 +834,12 @@ body[data-theme] .sc-writing .sc-head { background: rgb(22, 25, 30); border-radi
 .lc-hrow { display: grid; grid-template-columns: 80px 1fr 60px; font-size: 14px; padding: 3px 0; }
 .lc-hrow span:last-child { text-align: right; color: var(--muted); }
 @media (prefers-reduced-motion: reduce) { .lc-stage.anim .lc-drop .lc-ball, .lc-stage.anim .lc-verdict, .lc-stage.anim .lc-verdict-sub { animation: none; } }
+
+/* ---- The Weasel: Chaos ---- */
+.om-chaos-btn { background: linear-gradient(135deg, #6a1b9a, #c2185b); color: #fff; border: none; font-weight: 700; margin-top: 8px; }
+.om-chaos-note { background: rgba(156, 39, 176, 0.15); border: 1px solid #9c27b0; color: #e1bee7; border-radius: 12px; padding: 8px 12px; font-size: 14px; margin: 6px 0 10px; }
+.om-chaos-flash { background: radial-gradient(circle, rgba(156,39,176,0.95), rgba(20,10,30,0.97)); flex-direction: column; gap: 6px; }
+.om-chaos-swirl { font-size: 90px; animation: om-spin 1s linear infinite; }
+.om-chaos-sub { color: #fff; font-size: 15px; max-width: 280px; text-align: center; }
+@keyframes om-spin { to { transform: rotate(360deg); } }
+.om-chaos-flash { animation: om-flash 3.2s ease-out forwards; } .om-chaos-flash .om-flash-text { color: #fff; font-size: 56px; }

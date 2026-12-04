@@ -432,6 +432,12 @@ io.on('connection', (socket) => {
     broadcastRoom(code);
   });
 
+  socket.on('om_chaos', ({ code, playerId }) => {
+    const room = rooms[code];
+    if (!room || !room.round || room.round.game !== 'offmap') return;
+    offmap.causeChaos(room, playerId); // no broadcast: nothing is public until it lands
+  });
+
   socket.on('om_guess', ({ code, playerId, location }) => {
     const room = rooms[code];
     if (!room || !room.round || room.round.game !== 'offmap') return;

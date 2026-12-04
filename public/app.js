@@ -609,15 +609,14 @@
       if (room.players.length > 6) children.push(el('p', { class: 'error-text', text: 'Clue supports up to 6 players.' }));
       children.push(startBtn('Start Clue'));
     } else if (isHost && game === 'offmap') {
-      const om = room.settings.offmap || { minutes: 8 };
+      const om = room.settings.offmap || { chaos: false };
+      const sw = el('label', { class: 'switch' });
+      const cb = el('input', { type: 'checkbox' }); cb.checked = !!om.chaos;
+      cb.addEventListener('change', () => updateSettings({ offmap: { chaos: cb.checked } }));
+      sw.appendChild(cb); sw.appendChild(el('span', { class: 'track' }));
       children.push(el('div', { class: 'settings-row' }, [
-        el('div', {}, [el('div', { class: 'label', text: 'Round timer' }), el('div', { class: 'sub', text: 'Vote opens automatically when time runs out' })])
+        el('div', {}, [el('div', { class: 'label', text: '\ud83c\udf00 Chaos mode' }), el('div', { class: 'sub', text: 'Weasel can re-deal the round once' })]), sw
       ]));
-      const tabs = el('div', { class: 'diff-tabs' });
-      [[0, 'Off'], [5, '5m'], [8, '8m'], [10, '10m'], [15, '15m']].forEach(([m, label]) => {
-        tabs.appendChild(el('button', { class: m === om.minutes ? 'active' : '', text: label, onclick: () => updateSettings({ offmap: { minutes: m } }) }));
-      });
-      children.push(tabs);
       children.push(el('div', { style: 'height:18px' }));
       children.push(startBtn('Start The Weasel'));
     } else if (isHost) {
