@@ -57,7 +57,8 @@
         ]],
         ['\ud83c\udf00 Chaos mode (optional)', [
           'Once per round, the Weasel can tap Cause Chaos.',
-          'Five seconds later every phone buzzes: new location, new board, new jobs, and the Weasel is re-picked.',
+          'Ten seconds later every phone buzzes: new location, new board, new jobs, and the Weasel is re-picked.',
+          'If a vote opens during those 10 seconds (majority asks or the host calls it), the chaos is cancelled. Catch them!',
           'Whoever caused it has a 50/50 shot at staying the Weasel. Otherwise it\u2019s someone else.',
           'Chaos can only happen once per round, even if the Weasel changes.'
         ]]
