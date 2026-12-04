@@ -16,7 +16,8 @@ function defaultSettings() { return { chaos: false, chaosDelay: 10 }; }
 function sanitizeSettings(s) {
   s = s || {};
   const d = parseInt(s.chaosDelay, 10);
-  return { chaos: !!s.chaos, chaosDelay: d >= 3 && d <= 20 ? d : 10 };
+  // chaosDelay 0 = random 3-20s, rolled fresh each time chaos is triggered
+  return { chaos: !!s.chaos, chaosDelay: d === 0 || (d >= 3 && d <= 20) ? d : 10 };
 }
 // Chaos lands chaosDelay seconds after the tap (host sets 3-20s); a vote opening in that window cancels it.
 const CHAOS_KEEP_ODDS = 0.5;   // the Weasel who causes chaos has a 50% chance of staying the Weasel
@@ -136,7 +137,7 @@ function causeChaos(room, playerId) {
     if (room.round !== r || r.phase !== 'play') return;
     fireChaos(room);
     broadcast(room.code);
-  }, (r.chaosDelay || 10) * 1000);
+  }, r.chaosDelay === 0 ? Math.round(3000 + Math.random() * 17000) : (r.chaosDelay || 10) * 1000);
 }
 
 function fireChaos(room) {
