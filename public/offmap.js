@@ -202,7 +202,7 @@
       if (isSpy && A.state.myRole.canChaos) out.push(el('button', {
         class: 'om-chaos-btn', text: '\ud83c\udf00 Cause Chaos',
         onclick: () => {
-          if (!confirm('Cause chaos? Everything gets re-dealt in 10 seconds, unless a vote opens first. 50/50 you stay the Weasel. One use per round.')) return;
+          if (!confirm(`Cause chaos? Everything gets re-dealt in ${A.state.myRole.chaosDelay || 10} seconds, unless a vote opens first. 50/50 you stay the Weasel. One use per round.`)) return;
           A.state.myRole.canChaos = false;
           socket.emit('om_chaos', { code: A.state.code, playerId: A.state.playerId });
           A.render();
