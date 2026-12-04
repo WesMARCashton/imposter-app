@@ -131,8 +131,8 @@
     }
   }
 
-  const GAME_LABELS = { undercover: 'UNDERCOVER', offmap: 'THE WEASEL', clue: 'CLUE', target: 'HIT THE NUMBER', werewolf: 'WEREWOLF', calledshot: 'CALLED SHOT', codenames: 'CODENAMES', coup: 'COUP', liarsdice: 'LIAR\'S DICE', scatter: 'SCATTERGORIES' };
-  const GAME_NAMES = { undercover: 'Undercover', offmap: 'The Weasel', clue: 'Clue', target: 'Hit the Number', werewolf: 'Werewolf', calledshot: 'Called Shot', codenames: 'Codenames', coup: 'Coup', liarsdice: 'Liar\'s Dice', scatter: 'Scattergories' };
+  const GAME_LABELS = { undercover: 'UNDERCOVER', offmap: 'THE WEASEL', clue: 'CLUE', target: 'HIT THE NUMBER', werewolf: 'WEREWOLF', calledshot: 'CALLED SHOT', codenames: 'CODENAMES', coup: 'COUP', liarsdice: 'LIAR\'S DICE', scatter: 'SCATTERGORIES', lying: 'LYING C*NT' };
+  const GAME_NAMES = { undercover: 'Undercover', offmap: 'The Weasel', clue: 'Clue', target: 'Hit the Number', werewolf: 'Werewolf', calledshot: 'Called Shot', codenames: 'Codenames', coup: 'Coup', liarsdice: 'Liar\'s Dice', scatter: 'Scattergories', lying: 'Lying C*nt' };
   const currentGame = () => (state.room && state.room.settings && state.room.settings.game) || 'undercover';
 
   function el(tag, attrs = {}, children = []) {
@@ -283,7 +283,7 @@
     screen([
       brand(),
       el('h1', { text: me ? 'Hey ' + me.name + '.' : 'Trust no one.' }),
-      el('p', { text: '10 games: Undercover, The Weasel, Clue, Werewolf, Codenames, Coup, Liar\'s Dice, Scattergories, Hit the Number and Called Shot. Host picks in the lobby. Everyone plays from their own phone.' }),
+      el('p', { text: '11 games: Undercover, The Weasel, Clue, Werewolf, Codenames, Coup, Liar\'s Dice, Scattergories, Lying C*nt, Hit the Number and Called Shot. Host picks in the lobby. Everyone plays from their own phone.' }),
       me ? el('div', { class: 'account-bar' }, [
         el('span', { text: 'Signed in as ' + me.email }),
         el('button', { class: 'ghost small', text: 'Profile', onclick: () => { state.view = 'profile'; state.error = ''; render(); } })
@@ -490,6 +490,20 @@
       children.push(el('p', { class: 'center-note', text: '2\u20136 players (best with 4\u20135). Everyone starts with 2 secret cards and 2 coins.' }));
       if (room.players.length > 6) children.push(el('p', { class: 'error-text', text: 'Coup supports up to 6 players.' }));
       children.push(startBtn('Start Coup'));
+    } else if (isHost && game === 'lying') {
+      const lc = room.settings.lying || { peek: true, timer: 0 };
+      const set = (patch) => updateSettings({ lying: { ...lc, ...patch } });
+      const sw = el('label', { class: 'switch' });
+      const cb = el('input', { type: 'checkbox' }); cb.checked = lc.peek !== false;
+      cb.addEventListener('change', () => set({ peek: cb.checked }));
+      sw.appendChild(cb); sw.appendChild(el('span', { class: 'track' }));
+      children.push(el('div', { class: 'settings-row' }, [el('div', {}, [el('div', { class: 'label', text: 'The Peek' }), el('div', { class: 'sub', text: 'Each round one player secretly sees someone\u2019s ball (and can lie about it)' })]), sw]));
+      children.push(el('div', { class: 'settings-row' }, [el('div', {}, [el('div', { class: 'label', text: 'Discussion timer' }), el('div', { class: 'sub', text: 'Vote opens automatically. Off = host opens it.' })])]));
+      const tt = el('div', { class: 'diff-tabs' });
+      [[0, 'Off'], [60, '1:00'], [120, '2:00'], [180, '3:00'], [300, '5:00']].forEach(([v, t]) => tt.appendChild(el('button', { class: (lc.timer || 0) === v ? 'active' : '', text: t, onclick: () => set({ timer: v }) })));
+      children.push(tt);
+      children.push(el('div', { style: 'height:12px' }));
+      children.push(startBtn('Start Lying C*nt'));
     } else if (isHost && game === 'scatter') {
       const sc = room.settings.scatter || { rounds: 3, time: 180 };
       const set = (patch) => updateSettings({ scatter: { ...sc, ...patch } });
@@ -879,6 +893,7 @@
     if (room.round.game === 'coup') return 'coup';
     if (room.round.game === 'liarsdice') return 'liarsdice';
     if (room.round.game === 'scatter') return 'scatter';
+    if (room.round.game === 'lying') return 'lying';
     return room.round.phase || 'reveal';
   }
 
