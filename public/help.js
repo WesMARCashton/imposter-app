@@ -51,9 +51,15 @@
         ['Ending the round', [
           'The Weasel can tap "I know where we are" at any time and guess. Right = Weasel wins. Wrong = Crew wins.',
           'Anyone can quietly tap "Ask for a vote". When a majority of players ask, voting opens (nobody sees who asked).',
-          'The host calls the vote, or it opens when the timer runs out. Everyone votes on who the Weasel is. Host hit it by mistake? "Back to questions" resumes the round.',
+          'There\u2019s no timer. The host calls the vote, or it opens when a majority quietly asks for one. Everyone votes on who the Weasel is. Host hit it by mistake? "Back to questions" resumes the round.',
           'If the Weasel gets the most votes, they get one last guess at the location to steal the win.',
           'Wrong person voted out, or a tie = Weasel wins.'
+        ]],
+        ['\ud83c\udf00 Chaos mode (optional)', [
+          'Once per round, the Weasel can tap Cause Chaos.',
+          'Five seconds later every phone buzzes: new location, new board, new jobs, and the Weasel is re-picked.',
+          'Whoever caused it has a 50/50 shot at staying the Weasel. Otherwise it\u2019s someone else.',
+          'Chaos can only happen once per round, even if the Weasel changes.'
         ]]
       ]
     },

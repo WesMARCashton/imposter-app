@@ -2,7 +2,7 @@
 (function () {
   const A = window.App;
   const { el, socket } = A;
-  const O = A.state.om = { key: '', crossed: new Set(), guessMode: false, vote: null, skew: 0, lastServerNow: 0 };
+  const O = A.state.om = { key: '', crossed: new Set(), guessMode: false, vote: null, skew: 0, lastServerNow: 0, chaosAt: null };
 
   const PIN_SVG = `
 <svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg" aria-label="Location">
@@ -74,6 +74,18 @@
     const f = el('div', { class: 'om-flash' }, [el('div', { class: 'om-flash-text', text: '\ud83d\uddf3\ufe0f Time to vote!' })]);
     document.body.appendChild(f);
     setTimeout(() => f.remove(), 1600);
+  }
+
+  // Chaos alert: every phone flashes + buzzes when the round gets re-dealt.
+  function chaosAlert() {
+    try { if (navigator.vibrate) navigator.vibrate([200, 80, 200, 80, 600]); } catch (e) { /* ignore */ }
+    const f = el('div', { class: 'om-flash om-chaos-flash' }, [
+      el('div', { class: 'om-chaos-swirl', text: '\ud83c\udf00' }),
+      el('div', { class: 'om-flash-text', text: 'CHAOS!' }),
+      el('div', { class: 'om-chaos-sub', text: 'New location. New jobs. Maybe a new Weasel. Check your card.' })
+    ]);
+    document.body.appendChild(f);
+    setTimeout(() => f.remove(), 3200);
   }
 
   const WEASEL_SVG = `
@@ -176,6 +188,7 @@
     const timer = remainingText(r);
     if (timer) out.push(el('div', { class: 'timer om-timer', id: 'om-timer', text: timer }));
     out.push(el('h2', { text: `${r.firstAskerName}${r.firstAskerId === ctx.me ? ' (you)' : ''} asks first.` }));
+    if (r.chaosFired) out.push(el('div', { class: 'om-chaos-note', text: '\ud83c\udf00 Chaos was used this round. Everything was re-dealt. Peek at your card again.' }));
     out.push(el('p', { text: 'Ask one player a question about the location. Whoever answers asks next. Too vague and you look like the Weasel; too specific and the Weasel figures it out.' }));
     if (isSpy && O.guessMode) {
       out.push(el('div', { class: 'om-guess-banner', text: 'Tap the location you think it is. One shot.' }));
@@ -186,6 +199,15 @@
       out.push(el('div', { class: 'label-sm', text: `Possible locations (${r.locations.length}) \u2014 tap to cross off` }));
       out.push(locationGrid(r, {}));
       if (isSpy) out.push(el('button', { class: 'danger', text: 'I know where we are \u2014 Guess', onclick: () => { O.guessMode = true; A.render(); } }));
+      if (isSpy && A.state.myRole.canChaos) out.push(el('button', {
+        class: 'om-chaos-btn', text: '\ud83c\udf00 Cause Chaos',
+        onclick: () => {
+          if (!confirm('Cause chaos? Everything gets re-dealt in 5 seconds. 50/50 you stay the Weasel. One use per round.')) return;
+          A.state.myRole.canChaos = false;
+          socket.emit('om_chaos', { code: A.state.code, playerId: A.state.playerId });
+          A.render();
+        }
+      }));
     }
     // Anonymous vote request: majority of players opens voting
     const asked = !!O.requestedVote;
@@ -281,9 +303,15 @@
     const me = A.state.playerId;
     const ctx = { me, isHost: room.hostId === me };
     if (r.serverNow !== O.lastServerNow) { O.lastServerNow = r.serverNow; O.skew = r.serverNow - Date.now(); }
+    if (r.chaosAt && r.chaosAt !== O.chaosAt) {
+      const first = O.chaosAt === null && O.key === '';
+      O.chaosAt = r.chaosAt;
+      O.crossed = new Set(); O.vote = null; O.guessMode = false; O.requestedVote = false;
+      if (!first) chaosAlert();
+    }
     if (r.phase !== O.key) {
       if (r.phase === 'vote' && O.key === 'play') voteAlert();
-      if (r.phase === 'reveal') O.crossed = new Set();
+      if (r.phase === 'reveal') { O.crossed = new Set(); O.chaosAt = null; }
       if (r.phase === 'vote') O.vote = null;
       O.requestedVote = false;
       O.guessMode = false;

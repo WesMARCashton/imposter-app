@@ -11,11 +11,11 @@ let io = null;
 let broadcast = () => {};
 
 function init(socketIo, broadcastFn) { io = socketIo; broadcast = broadcastFn; }
-function defaultSettings() { return { minutes: 8 }; }
-function sanitizeSettings(s) {
-  const m = parseInt((s || {}).minutes, 10);
-  return { minutes: TIMER_OPTIONS.includes(m) ? m : 8 };
-}
+// No round timer: the host calls the vote or a majority asks for one.
+function defaultSettings() { return { chaos: false }; }
+function sanitizeSettings(s) { return { chaos: !!(s && s.chaos) }; }
+const CHAOS_DELAY = 5000;      // chaos hits 5s after the tap so nobody can tell who pressed it
+const CHAOS_KEEP_ODDS = 0.5;   // the Weasel who causes chaos has a 50% chance of staying the Weasel
 const socketOf = (room, id) => { const p = room.players.find(x => x.id === id); return p && p.socketId; };
 
 // Weighted random pick: each time you were the Weasel in the last 4 games cuts your odds by 60%.
@@ -49,35 +49,45 @@ function nextAsker(room, ids) {
   return id;
 }
 
-function start(room) {
-  const ids = room.players.map(p => p.id);
-  const spyId = pickSpy(room, ids);
+// New location, board and jobs for everyone except the Weasel.
+function deal(room, ids, spyId) {
   const pool = LOCATIONS.filter(l => l.name !== room.lastOffmapLocation);
   const loc = pool[Math.floor(Math.random() * pool.length)];
   room.lastOffmapLocation = loc.name;
   const decoys = shuffle(LOCATIONS.filter(l => l.name !== loc.name)).slice(0, BOARD_SIZE - 1);
   const board = shuffle([loc, ...decoys]).map(l => l.name).sort((a, b) => a.localeCompare(b));
-  room.offmapRecentSpies = [...(room.offmapRecentSpies || []), spyId].slice(-4);
-
   const jobs = {};
   let deck = shuffle(loc.jobs);
   ids.filter(id => id !== spyId).forEach(id => {
     if (!deck.length) deck = shuffle(loc.jobs);
     jobs[id] = deck.shift();
   });
+  return { location: loc.name, board, jobs };
+}
+
+function start(room) {
+  const ids = room.players.map(p => p.id);
+  const spyId = pickSpy(room, ids);
+  room.offmapRecentSpies = [...(room.offmapRecentSpies || []), spyId].slice(-4);
+  const d = deal(room, ids, spyId);
 
   const s = sanitizeSettings(room.settings.offmap);
   room.round = {
     game: 'offmap',
     phase: 'reveal',
     spyId,
-    location: loc.name,
-    board,
+    location: d.location,
+    board: d.board,
     pausedRemaining: null,
-    jobs,
+    jobs: d.jobs,
     names: Object.fromEntries(room.players.map(p => [p.id, p.name])),
     firstAskerId: nextAsker(room, ids),
-    minutes: s.minutes,
+    minutes: 0,
+    chaosOn: s.chaos,
+    chaosUsed: false,   // tapped (private until it fires)
+    chaosFired: false,  // public
+    chaosAt: null,
+    chaosTimer: null,
     endsAt: null,
     timer: null,
     votes: {},
@@ -93,10 +103,11 @@ function sendRole(room, id) {
   const sid = socketOf(room, id);
   if (!sid) return;
   const spy = id === r.spyId;
-  io.to(sid).emit('your_role', { game: 'offmap', spy, location: spy ? null : r.location, job: spy ? null : r.jobs[id] });
+  io.to(sid).emit('your_role', { game: 'offmap', spy, location: spy ? null : r.location, job: spy ? null : r.jobs[id], canChaos: spy && r.chaosOn && !r.chaosUsed, chaosAt: r.chaosAt });
 }
 
 function resendPrivate(room, id) { if (room.round) sendRole(room, id); }
+function cleanup(room) { const r = room.round; if (!r) return; clearTimer(r); if (r.chaosTimer) { clearTimeout(r.chaosTimer); r.chaosTimer = null; } }
 
 function clearTimer(r) { if (r.timer) { clearTimeout(r.timer); r.timer = null; } }
 
@@ -107,6 +118,39 @@ function startTimer(room, ms) {
   r.timer = setTimeout(() => {
     if (room.round === r && r.phase === 'play') { r.phase = 'vote'; r.timer = null; r.pausedRemaining = 0; broadcast(room.code); }
   }, ms);
+}
+
+// Chaos: the Weasel can re-deal the whole round once. It lands 5s later for everyone.
+function causeChaos(room, playerId) {
+  const r = room.round;
+  if (!r || !r.chaosOn || r.chaosUsed || r.phase !== 'play' || playerId !== r.spyId) return;
+  r.chaosUsed = true;
+  sendRole(room, playerId); // hides the button on their phone right away
+  r.chaosTimer = setTimeout(() => {
+    r.chaosTimer = null;
+    if (room.round !== r || !['play', 'vote'].includes(r.phase)) return;
+    fireChaos(room);
+    broadcast(room.code);
+  }, CHAOS_DELAY);
+}
+
+function fireChaos(room) {
+  const r = room.round;
+  const ids = room.players.map(p => p.id);
+  const old = r.spyId;
+  const others = ids.filter(id => id !== old);
+  const spyId = (!others.length || (ids.includes(old) && Math.random() < CHAOS_KEEP_ODDS)) ? old : others[Math.floor(Math.random() * others.length)];
+  const d = deal(room, ids, spyId);
+  Object.assign(r, { spyId, location: d.location, board: d.board, jobs: d.jobs });
+  // Fairness history tracks who ended up as the Weasel
+  const hist = room.offmapRecentSpies || [];
+  if (hist.length) hist[hist.length - 1] = spyId;
+  r.votes = {};
+  r.voteRequests = [];
+  r.phase = 'play';
+  r.chaosFired = true;
+  r.chaosAt = Date.now();
+  room.players.forEach(p => sendRole(room, p.id));
 }
 
 function openVote(room) {
@@ -188,6 +232,7 @@ function spyGuess(room, playerId, location) {
 function finish(room, winner, reason) {
   const r = room.round;
   clearTimer(r);
+  if (r.chaosTimer) { clearTimeout(r.chaosTimer); r.chaosTimer = null; }
   r.result = { winner, reason };
   r.phase = 'results';
 }
@@ -218,6 +263,9 @@ function publicState(room) {
     votedIds: r.phase === 'vote' ? Object.keys(r.votes) : [],
     voteRequestCount: r.phase === 'play' ? (r.voteRequests || []).length : 0,
     voteRequestNeeded: votesNeeded(room),
+    chaosOn: !!r.chaosOn,
+    chaosFired: !!r.chaosFired,
+    chaosAt: r.chaosAt || null,
     accusedId: r.phase === 'spy_guess' ? r.accusedId : null,
     accusedName: r.phase === 'spy_guess' ? r.names[r.accusedId] : null,
     result: null
@@ -229,6 +277,7 @@ function publicState(room) {
       spyName: r.names[r.spyId],
       location: r.location,
       spyGuess: r.spyGuess || null,
+      chaos: !!r.chaosFired,
       accusedName: r.accusedId ? r.names[r.accusedId] : null,
       roles: Object.keys(r.names).map(id => ({ id, name: r.names[id], job: id === r.spyId ? 'WEASEL' : r.jobs[id], votes: (r.voteCounts || {})[id] || 0 }))
     };
@@ -237,6 +286,6 @@ function publicState(room) {
 }
 
 module.exports = {
-  init, defaultSettings, sanitizeSettings, start, advance, cancelVote, requestVote, vote, spyGuess,
-  resendPrivate, onPlayerRemoved, publicState, MIN_PLAYERS, TIMER_OPTIONS
+  init, defaultSettings, sanitizeSettings, start, advance, cancelVote, requestVote, vote, spyGuess, causeChaos,
+  resendPrivate, onPlayerRemoved, publicState, cleanup, MIN_PLAYERS, TIMER_OPTIONS, _test: { fireChaos }
 };
