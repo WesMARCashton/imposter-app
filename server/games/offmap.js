@@ -14,7 +14,7 @@ function init(socketIo, broadcastFn) { io = socketIo; broadcast = broadcastFn; }
 // No round timer: the host calls the vote or a majority asks for one.
 function defaultSettings() { return { chaos: false }; }
 function sanitizeSettings(s) { return { chaos: !!(s && s.chaos) }; }
-const CHAOS_DELAY = 5000;      // chaos hits 5s after the tap so nobody can tell who pressed it
+const CHAOS_DELAY = 10000;     // chaos hits 10s after the tap; a vote opening in that window cancels it
 const CHAOS_KEEP_ODDS = 0.5;   // the Weasel who causes chaos has a 50% chance of staying the Weasel
 const socketOf = (room, id) => { const p = room.players.find(x => x.id === id); return p && p.socketId; };
 
@@ -128,7 +128,7 @@ function causeChaos(room, playerId) {
   sendRole(room, playerId); // hides the button on their phone right away
   r.chaosTimer = setTimeout(() => {
     r.chaosTimer = null;
-    if (room.round !== r || !['play', 'vote'].includes(r.phase)) return;
+    if (room.round !== r || r.phase !== 'play') return;
     fireChaos(room);
     broadcast(room.code);
   }, CHAOS_DELAY);
@@ -155,6 +155,8 @@ function fireChaos(room) {
 
 function openVote(room) {
   const r = room.round;
+  // The vote beat the chaos: cancel it. It still counts as used.
+  if (r.chaosTimer) { clearTimeout(r.chaosTimer); r.chaosTimer = null; r.chaosBlocked = true; }
   r.pausedRemaining = r.endsAt ? Math.max(0, r.endsAt - Date.now()) : null;
   clearTimer(r);
   r.voteRequests = [];
@@ -278,6 +280,7 @@ function publicState(room) {
       location: r.location,
       spyGuess: r.spyGuess || null,
       chaos: !!r.chaosFired,
+      chaosBlocked: !!r.chaosBlocked,
       accusedName: r.accusedId ? r.names[r.accusedId] : null,
       roles: Object.keys(r.names).map(id => ({ id, name: r.names[id], job: id === r.spyId ? 'WEASEL' : r.jobs[id], votes: (r.voteCounts || {})[id] || 0 }))
     };

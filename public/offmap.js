@@ -202,7 +202,7 @@
       if (isSpy && A.state.myRole.canChaos) out.push(el('button', {
         class: 'om-chaos-btn', text: '\ud83c\udf00 Cause Chaos',
         onclick: () => {
-          if (!confirm('Cause chaos? Everything gets re-dealt in 5 seconds. 50/50 you stay the Weasel. One use per round.')) return;
+          if (!confirm('Cause chaos? Everything gets re-dealt in 10 seconds, unless a vote opens first. 50/50 you stay the Weasel. One use per round.')) return;
           A.state.myRole.canChaos = false;
           socket.emit('om_chaos', { code: A.state.code, playerId: A.state.playerId });
           A.render();
@@ -283,6 +283,7 @@
         el('p', { style: 'margin-bottom:0', text: reason })
       ]),
       svgBox(WEASEL_SVG, 'w-final-logo om-final-logo'),
+      res.chaosBlocked ? el('div', { class: 'om-chaos-note', text: '\ud83c\udf00 The Weasel tried to cause chaos, but the vote got there first.' }) : null,
       el('div', { class: 'om-answer' }, [
         el('div', { class: 'label-sm', text: 'The location was' }),
         el('div', { class: 'om-answer-loc', text: res.location }),
