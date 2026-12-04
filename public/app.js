@@ -618,16 +618,23 @@
         el('div', {}, [el('div', { class: 'label', text: '\ud83c\udf00 Chaos mode' }), el('div', { class: 'sub', text: 'Weasel can re-deal the round once' })]), sw
       ]));
       if (om.chaos) {
-        const d = om.chaosDelay || 10;
-        const setD = (v) => updateSettings({ offmap: { ...om, chaosDelay: Math.min(20, Math.max(3, v)) } });
+        const random = om.chaosDelay === 0;
+        const d = random ? 10 : (om.chaosDelay || 10);
+        const setD = (v) => updateSettings({ offmap: { ...om, chaosDelay: v === 0 ? 0 : Math.min(20, Math.max(3, v)) } });
         children.push(el('div', { class: 'settings-row' }, [
-          el('div', {}, [el('div', { class: 'label', text: 'Chaos delay' }), el('div', { class: 'sub', text: 'Time to catch them with a vote' })]),
-          el('div', { class: 'stepper' }, [
+          el('div', {}, [el('div', { class: 'label', text: 'Chaos delay' }), el('div', { class: 'sub', text: random ? 'Random 3\u201320s, nobody knows' : 'Time to catch them with a vote' })]),
+          random ? el('span', { class: 'val', text: '\ud83c\udfb2' }) : el('div', { class: 'stepper' }, [
             el('button', { class: 'secondary small', text: '\u2212', onclick: () => setD(d - 1) }),
             el('span', { class: 'val', text: d + 's' }),
             el('button', { class: 'secondary small', text: '+', onclick: () => setD(d + 1) })
           ])
         ]));
+        const mt = el('div', { class: 'diff-tabs' });
+        [['set', 'Set time'], ['random', '\ud83c\udfb2 Random']].forEach(([k, label]) => mt.appendChild(el('button', {
+          class: (k === 'random') === random ? 'active' : '', text: label,
+          onclick: () => setD(k === 'random' ? 0 : 10)
+        })));
+        children.push(mt);
       }
       children.push(el('div', { style: 'height:18px' }));
       children.push(startBtn('Start The Weasel'));
