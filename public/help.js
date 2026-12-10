@@ -59,7 +59,7 @@
           'Once per round, the Weasel can tap Cause Chaos.',
           'After a short delay (the host sets 3\u201320 seconds, or Random so nobody knows) every phone buzzes: new location, new board, new jobs, and the Weasel is re-picked.',
           'If a vote opens during the delay (majority asks or the host calls it), the chaos is cancelled. Catch them!',
-          'Whoever caused it has a 50/50 shot at staying the Weasel. Otherwise it\u2019s someone else.',
+          'The new Weasel is picked completely at random. Whoever caused it has the same odds as everyone else.',
           'Chaos can only happen once per round, even if the Weasel changes.'
         ]]
       ]
@@ -144,11 +144,6 @@
         ['Setup', [
           'Everyone gets a plain yellow ball. One player secretly gets the striped ball.',
           'Tap your card to peek at your ball. It hides again after a few seconds.'
-        ]],
-        ['The Peek', [
-          'Each round the app secretly shows one random player another player\u2019s ball.',
-          'Everyone is told a peek happened, but not who got it.',
-          'The peeker can tell the truth, lie, or stay quiet. So can anyone claiming to be the peeker.'
         ]],
         ['Each round', [
           'Talk. Accuse. Defend. Lie.',
