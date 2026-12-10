@@ -145,7 +145,15 @@
     const m = Math.floor(ms / 60000), s = Math.floor((ms % 60000) / 1000);
     return `${m}:${String(s).padStart(2, '0')}`;
   }
+  const fmtMs = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
   setInterval(() => {
+    // Chaos lock countdown; redraw once it unlocks
+    const lb = document.getElementById('om-chaos-lock');
+    const role = A.state.myRole;
+    if (lb && role && role.chaosUnlockAt) {
+      const left = role.chaosUnlockAt - (Date.now() + O.skew);
+      if (left <= 0) A.render(); else lb.textContent = '\ud83d\udd12 Chaos unlocks in ' + fmtMs(left);
+    }
     const t = document.getElementById('om-timer');
     const r = A.state.room && A.state.room.round;
     if (t && r && r.game === 'offmap') t.textContent = remainingText(r);
@@ -198,8 +206,14 @@
       out.push(questionCard());
       out.push(el('div', { class: 'label-sm', text: `Possible locations (${r.locations.length}) \u2014 tap to cross off` }));
       out.push(locationGrid(r, {}));
-      if (isSpy) out.push(el('button', { class: 'danger', text: 'I know where we are \u2014 Guess', onclick: () => { O.guessMode = true; A.render(); } }));
-      if (isSpy && A.state.myRole.canChaos) out.push(el('button', {
+      if (isSpy && A.state.myRole.noEarlyGuess) out.push(el('div', { class: 'om-chaos-note', text: '\ud83c\udf00 Chaos backfired: you\u2019re still the Weasel, so no early guess this round. Survive the vote.' }));
+      else if (isSpy) out.push(el('button', { class: 'danger', text: 'I know where we are \u2014 Guess', onclick: () => { O.guessMode = true; A.render(); } }));
+      const unlockIn = isSpy && A.state.myRole.chaosUnlockAt ? A.state.myRole.chaosUnlockAt - (Date.now() + O.skew) : 0;
+      if (isSpy && A.state.myRole.canChaos && unlockIn > 0) {
+        const lockBtn = el('button', { class: 'om-chaos-btn locked', id: 'om-chaos-lock', text: '\ud83d\udd12 Chaos unlocks in ' + fmtMs(unlockIn) });
+        lockBtn.disabled = true;
+        out.push(lockBtn);
+      } else if (isSpy && A.state.myRole.canChaos) out.push(el('button', {
         class: 'om-chaos-btn', text: '\ud83c\udf00 Cause Chaos',
         onclick: () => {
           const dl = A.state.myRole.chaosDelay;
