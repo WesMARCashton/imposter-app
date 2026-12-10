@@ -850,3 +850,4 @@ body[data-theme] .sc-writing .sc-head { background: rgb(22, 25, 30); border-radi
 .players-modal .player-row { gap: 8px; }
 .om-guess-timer { font-size: 44px; color: var(--danger); text-align: center; }
 .players-modal { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 18px; width: min(360px, 92vw); }
+.om-chaos-btn.locked { background: var(--surface-2); color: var(--muted); }

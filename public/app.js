@@ -636,7 +636,7 @@
       if (room.players.length > 6) children.push(el('p', { class: 'error-text', text: 'Clue supports up to 6 players.' }));
       children.push(startBtn('Start Clue'));
     } else if (isHost && game === 'offmap') {
-      const om = room.settings.offmap || { chaos: false, chaosDelay: 10 };
+      const om = room.settings.offmap || { chaos: false, chaosDelay: 10, chaosWait: true };
       const sw = el('label', { class: 'switch' });
       const cb = el('input', { type: 'checkbox' }); cb.checked = !!om.chaos;
       cb.addEventListener('change', () => updateSettings({ offmap: { ...om, chaos: cb.checked } }));
@@ -656,12 +656,19 @@
             el('button', { class: 'secondary small', text: '+', onclick: () => setD(d + 1) })
           ])
         ]));
+        const sw2 = el('label', { class: 'switch' });
+        const cb2 = el('input', { type: 'checkbox' }); cb2.checked = om.chaosWait !== false;
+        cb2.addEventListener('change', () => updateSettings({ offmap: { ...om, chaosWait: cb2.checked } }));
+        sw2.appendChild(cb2); sw2.appendChild(el('span', { class: 'track' }));
         const mt = el('div', { class: 'diff-tabs' });
         [['set', 'Set time'], ['random', '\ud83c\udfb2 Random']].forEach(([k, label]) => mt.appendChild(el('button', {
           class: (k === 'random') === random ? 'active' : '', text: label,
           onclick: () => setD(k === 'random' ? 0 : 10)
         })));
         children.push(mt);
+        children.push(el('div', { class: 'settings-row' }, [
+          el('div', {}, [el('div', { class: 'label', text: '2-minute lock' }), el('div', { class: 'sub', text: 'Chaos can\u2019t be used in the first 2 minutes' })]), sw2
+        ]));
       }
       children.push(el('div', { style: 'height:18px' }));
       children.push(startBtn('Start The Weasel'));

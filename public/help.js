@@ -60,7 +60,9 @@
           'After a short delay (the host sets 3\u201320 seconds, or Random so nobody knows) every phone buzzes: new location, new board, new jobs, and the Weasel is re-picked.',
           'If a vote opens during the delay (majority asks or the host calls it), the chaos is cancelled. Catch them!',
           'The new Weasel is picked completely at random. Whoever caused it has the same odds as everyone else.',
-          'Chaos can only happen once per round, even if the Weasel changes.'
+          'Chaos can only happen once per round, even if the Weasel changes.',
+          'With the 2-minute lock on (host setting), the button doesn\u2019t work until 2 minutes into the questions.',
+          'Backfire: if the Weasel who caused chaos is picked as the Weasel again, they lose the early "I know where we are" guess for the round.'
         ]]
       ]
     },

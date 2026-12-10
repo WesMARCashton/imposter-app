@@ -8,17 +8,19 @@ const MIN_PLAYERS = 3;
 const TIMER_OPTIONS = [0, 5, 8, 10, 15];
 const BOARD_SIZE = 20; // locations shown each round (always includes the real one)
 const CAUGHT_GUESS_MS = 15000; // a caught Weasel gets 15 seconds to name the location
+const CHAOS_WAIT_MS = 2 * 60 * 1000;
 let io = null;
 let broadcast = () => {};
 
 function init(socketIo, broadcastFn) { io = socketIo; broadcast = broadcastFn; }
 // No round timer: the host calls the vote or a majority asks for one.
-function defaultSettings() { return { chaos: false, chaosDelay: 10 }; }
+function defaultSettings() { return { chaos: false, chaosDelay: 10, chaosWait: true }; }
 function sanitizeSettings(s) {
   s = s || {};
   const d = parseInt(s.chaosDelay, 10);
   // chaosDelay 0 = random 3-20s, rolled fresh each time chaos is triggered
-  return { chaos: !!s.chaos, chaosDelay: d === 0 || (d >= 3 && d <= 20) ? d : 10 };
+  // chaosWait: the chaos button stays locked for the first 2 minutes of questions
+  return { chaos: !!s.chaos, chaosDelay: d === 0 || (d >= 3 && d <= 20) ? d : 10, chaosWait: s.chaosWait !== false };
 }
 // Chaos lands chaosDelay seconds after the tap (host sets 3-20s); a vote opening in that window cancels it.
 const socketOf = (room, id) => { const p = room.players.find(x => x.id === id); return p && p.socketId; };
@@ -90,6 +92,10 @@ function start(room) {
     minutes: 0,
     chaosOn: s.chaos,
     chaosDelay: s.chaosDelay,
+    chaosWait: s.chaosWait,
+    chaosUnlockAt: null, // set when questions start
+    chaosCauser: null,
+    noEarlyGuess: null,  // chaos penalty: causer who stays the Weasel can't use the early guess
     chaosUsed: false,   // tapped (private until it fires)
     chaosFired: false,  // public
     chaosAt: null,
@@ -109,7 +115,7 @@ function sendRole(room, id) {
   const sid = socketOf(room, id);
   if (!sid) return;
   const spy = id === r.spyId;
-  io.to(sid).emit('your_role', { game: 'offmap', spy, location: spy ? null : r.location, job: spy ? null : r.jobs[id], canChaos: spy && r.chaosOn && !r.chaosUsed, chaosDelay: r.chaosDelay, chaosAt: r.chaosAt });
+  io.to(sid).emit('your_role', { game: 'offmap', spy, location: spy ? null : r.location, job: spy ? null : r.jobs[id], canChaos: spy && r.chaosOn && !r.chaosUsed, chaosDelay: r.chaosDelay, chaosUnlockAt: r.chaosUnlockAt, chaosAt: r.chaosAt, noEarlyGuess: spy && r.noEarlyGuess === id, serverNow: Date.now() });
 }
 
 function resendPrivate(room, id) { if (room.round) sendRole(room, id); }
@@ -130,7 +136,9 @@ function startTimer(room, ms) {
 function causeChaos(room, playerId) {
   const r = room.round;
   if (!r || !r.chaosOn || r.chaosUsed || r.phase !== 'play' || playerId !== r.spyId) return;
+  if (r.chaosUnlockAt && Date.now() < r.chaosUnlockAt) return;
   r.chaosUsed = true;
+  r.chaosCauser = playerId;
   sendRole(room, playerId); // hides the button on their phone right away
   r.chaosTimer = setTimeout(() => {
     r.chaosTimer = null;
@@ -156,6 +164,8 @@ function fireChaos(room) {
   r.phase = 'play';
   r.chaosFired = true;
   r.chaosAt = Date.now();
+  // Penalty: if the one who caused chaos is still the Weasel, no early guess for them this round
+  if (spyId === r.chaosCauser) r.noEarlyGuess = spyId;
   room.players.forEach(p => sendRole(room, p.id));
 }
 
@@ -196,6 +206,8 @@ function advance(room) {
   if (!r) return;
   if (r.phase === 'reveal') {
     r.phase = 'play';
+    r.chaosUnlockAt = r.chaosOn && r.chaosWait ? Date.now() + CHAOS_WAIT_MS : null;
+    if (r.chaosOn) sendRole(room, r.spyId);
     if (r.minutes) startTimer(room, r.minutes * 60 * 1000);
   } else if (r.phase === 'play') {
     openVote(room);
@@ -235,6 +247,7 @@ function tally(room) {
 function spyGuess(room, playerId, location) {
   const r = room.round;
   if (!r || playerId !== r.spyId || !['play', 'spy_guess'].includes(r.phase)) return;
+  if (r.phase === 'play' && r.noEarlyGuess === playerId) return; // chaos penalty
   if (!r.board.includes(location)) return;
   r.spyGuess = location;
   const correct = location === r.location;
