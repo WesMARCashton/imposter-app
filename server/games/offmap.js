@@ -7,6 +7,7 @@ const { LOCATIONS } = require('../offmap-content');
 const MIN_PLAYERS = 3;
 const TIMER_OPTIONS = [0, 5, 8, 10, 15];
 const BOARD_SIZE = 20; // locations shown each round (always includes the real one)
+const CAUGHT_GUESS_MS = 15000; // a caught Weasel gets 15 seconds to name the location
 let io = null;
 let broadcast = () => {};
 
@@ -224,6 +225,11 @@ function tally(room) {
   r.accusedId = top[0];
   if (top[0] !== r.spyId) return finish(room, 'spy', 'wrong_vote');
   r.phase = 'spy_guess';
+  clearTimer(r);
+  r.endsAt = Date.now() + CAUGHT_GUESS_MS;
+  r.timer = setTimeout(() => {
+    if (room.round === r && r.phase === 'spy_guess') { finish(room, 'crew', 'guess_timeout'); broadcast(room.code); }
+  }, CAUGHT_GUESS_MS + 300);
 }
 
 function spyGuess(room, playerId, location) {

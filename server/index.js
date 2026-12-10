@@ -156,10 +156,15 @@ io.on('connection', (socket) => {
     broadcastRoom(code);
   });
 
+  // Host can remove anyone (e.g. an inactive phone), in the lobby or mid-game.
   socket.on('kick_player', ({ code, playerId, targetId }) => {
     const room = rooms[code];
-    if (!room || room.hostId !== playerId || room.phase !== 'lobby') return;
-    room.players = room.players.filter(p => p.id !== targetId);
+    if (!room || room.hostId !== playerId || targetId === playerId) return;
+    const target = room.players.find(p => p.id === targetId);
+    if (!target) return;
+    if (target.socketId) io.to(target.socketId).emit('kicked', { code });
+    if (room.phase === 'lobby') room.players = room.players.filter(p => p.id !== targetId);
+    else removePlayer(room, targetId);
     broadcastRoom(code);
   });
 

@@ -159,7 +159,7 @@
         class: 'om-loc' + (crossed ? ' crossed' : ''), text: name,
         onclick: () => {
           if (opts.guess) {
-            if (!confirm(`Final answer: ${name}?`)) return;
+            if (!opts.noConfirm && !confirm(`Final answer: ${name}?`)) return;
             socket.emit('om_guess', { code: A.state.code, playerId: A.state.playerId, location: name });
             return;
           }
@@ -247,14 +247,17 @@
 
   PHASES.spy_guess = (room, r, ctx) => {
     const isSpy = A.state.myRole && A.state.myRole.spy;
+    const timer = el('div', { class: 'timer om-timer om-guess-timer', id: 'om-timer', text: remainingText(r) || '' });
     if (isSpy) return [
+      timer,
       el('h2', { text: 'You\u2019ve been caught!' }),
-      el('p', { text: 'Last chance: name the location to steal the win.' }),
-      locationGrid(r, { guess: true })
+      el('p', { text: 'Last chance: name the location to steal the win. 15 seconds. Go!' }),
+      locationGrid(r, { guess: true, noConfirm: true })
     ];
     return [
+      timer,
       el('h2', { text: `${r.accusedName} was the Weasel!` }),
-      el('p', { text: 'They get one guess at the location to steal the win. Hang tight.' })
+      el('p', { text: 'They get 15 seconds to guess the location and steal the win. Count it down!' })
     ];
   };
 
@@ -266,7 +269,8 @@
     spy_called_it: 'The Weasel named the location before the vote.',
     spy_guessed_wrong: (res) => `The Weasel guessed ${res.spyGuess} and got it wrong.`,
     spy_left: 'The Weasel left the game.',
-    no_crew: 'Not enough players left.'
+    no_crew: 'Not enough players left.',
+    guess_timeout: 'Weasel caught, and they ran out of time to guess.'
   };
 
   PHASES.results = (room, r, ctx) => {
