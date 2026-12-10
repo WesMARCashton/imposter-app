@@ -220,7 +220,9 @@
       onclick: () => leaveOrEndGame(isHost)
     });
     const helpBtn = el('button', { class: 'leave-btn help-btn', text: '?', 'aria-label': 'How to play', onclick: () => showHelp(currentGame()) });
-    return el('div', { class: 'brand' }, [dot, label, el('div', { class: 'brand-spacer' }), helpBtn, actionBtn]);
+    const inGame = state.room && state.room.phase !== 'lobby';
+    const playersBtn = isHost && inGame ? el('button', { class: 'leave-btn help-btn', text: '\ud83d\udc65', 'aria-label': 'Players', onclick: () => showPlayers() }) : null;
+    return el('div', { class: 'brand' }, [dot, label, el('div', { class: 'brand-spacer' }), playersBtn, helpBtn, actionBtn]);
   }
 
   function showHelp(selected) {
@@ -251,6 +253,35 @@
   }
   window.addEventListener('error', (e) => reportError(e.error || e.message, 'window'));
   window.addEventListener('unhandledrejection', (e) => reportError(e.reason, 'promise'));
+
+  function kickPlayer(p) {
+    if (!confirm(`Remove ${p.name} from the room?`)) return;
+    socket.emit('kick_player', { code: state.code, playerId: state.playerId, targetId: p.id });
+    const o = document.querySelector('.players-overlay'); if (o) o.remove();
+  }
+  // Host-only list of players during a game, to remove someone who went inactive.
+  function showPlayers() {
+    const room = state.room; if (!room) return;
+    const overlay = el('div', { class: 'peek-overlay players-overlay', onclick: (e) => { if (e.target === overlay) overlay.remove(); } });
+    const list = el('div', { class: 'player-list' });
+    room.players.forEach(p => list.appendChild(el('div', { class: 'player-row' + (p.connected ? '' : ' offline') }, [
+      el('div', { class: 'name' }, [el('span', { class: 'status-dot' }), p.name + (p.id === state.playerId ? ' (you)' : '') + (p.connected ? '' : ' \u00b7 offline')]),
+      p.id === state.playerId ? el('span', { class: 'badge', text: 'HOST' }) : el('button', { class: 'kick-btn', text: 'Remove', onclick: () => kickPlayer(p) })
+    ])));
+    overlay.appendChild(el('div', { class: 'peek-modal players-modal' }, [
+      el('h2', { text: 'Players' }),
+      el('p', { class: 'sub', text: 'Remove someone who went inactive. The game carries on without them.' }),
+      list,
+      el('button', { class: 'ghost', text: 'Close', onclick: () => overlay.remove() })
+    ]));
+    document.body.appendChild(overlay);
+  }
+  socket.on('kicked', ({ code }) => {
+    if (code !== state.code) return;
+    goHome();
+    state.error = 'The host removed you from the room.';
+    render();
+  });
 
   function goHome() {
     clearSession();
@@ -451,7 +482,8 @@
           el('span', { class: 'status-dot' }),
           p.name + (p.id === state.playerId ? ' (you)' : '')
         ]),
-        p.id === room.hostId ? el('span', { class: 'badge', text: 'HOST' }) : null
+        p.id === room.hostId ? el('span', { class: 'badge', text: 'HOST' })
+          : isHost ? el('button', { class: 'kick-btn', text: 'Remove', onclick: () => kickPlayer(p) }) : null
       ]);
       list.appendChild(row);
     });

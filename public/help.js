@@ -49,7 +49,7 @@
           'Answers that are too vague make you look like the Weasel. Answers that are too specific give the location away.'
         ]],
         ['Ending the round', [
-          'The Weasel can tap "I know where we are" at any time and guess. Right = Weasel wins. Wrong = Crew wins.',
+          'The Weasel can tap "I know where we are" at any time and guess. Right = Weasel wins. Wrong = Crew wins. If the Weasel gets voted out, they get 15 seconds to name the location and steal the win.',
           'Anyone can quietly tap "Ask for a vote". When a majority of players ask, voting opens (nobody sees who asked).',
           'There\u2019s no timer. The host calls the vote, or it opens when a majority quietly asks for one. Everyone votes on who the Weasel is. Host hit it by mistake? "Back to questions" resumes the round.',
           'If the Weasel gets the most votes, they get one last guess at the location to steal the win.',

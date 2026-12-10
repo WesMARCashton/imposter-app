@@ -843,3 +843,10 @@ body[data-theme] .sc-writing .sc-head { background: rgb(22, 25, 30); border-radi
 .om-chaos-sub { color: #fff; font-size: 15px; max-width: 280px; text-align: center; }
 @keyframes om-spin { to { transform: rotate(360deg); } }
 .om-chaos-flash { animation: om-flash 3.2s ease-out forwards; } .om-chaos-flash .om-flash-text { color: #fff; font-size: 56px; }
+
+/* ---- Host: remove players ---- */
+.kick-btn { background: transparent; border: 1px solid var(--danger); color: #f0a0a0; border-radius: 8px; padding: 4px 10px; font-size: 13px; width: auto; }
+.players-modal { max-height: 80vh; overflow-y: auto; text-align: left; }
+.players-modal .player-row { gap: 8px; }
+.om-guess-timer { font-size: 44px; color: var(--danger); text-align: center; }
+.players-modal { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 18px; width: min(360px, 92vw); }
