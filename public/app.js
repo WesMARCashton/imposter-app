@@ -491,13 +491,8 @@
       if (room.players.length > 6) children.push(el('p', { class: 'error-text', text: 'Coup supports up to 6 players.' }));
       children.push(startBtn('Start Coup'));
     } else if (isHost && game === 'lying') {
-      const lc = room.settings.lying || { peek: true, timer: 0 };
+      const lc = room.settings.lying || { timer: 0 };
       const set = (patch) => updateSettings({ lying: { ...lc, ...patch } });
-      const sw = el('label', { class: 'switch' });
-      const cb = el('input', { type: 'checkbox' }); cb.checked = lc.peek !== false;
-      cb.addEventListener('change', () => set({ peek: cb.checked }));
-      sw.appendChild(cb); sw.appendChild(el('span', { class: 'track' }));
-      children.push(el('div', { class: 'settings-row' }, [el('div', {}, [el('div', { class: 'label', text: 'The Peek' }), el('div', { class: 'sub', text: 'Each round one player secretly sees someone\u2019s ball (and can lie about it)' })]), sw]));
       children.push(el('div', { class: 'settings-row' }, [el('div', {}, [el('div', { class: 'label', text: 'Discussion timer' }), el('div', { class: 'sub', text: 'Vote opens automatically. Off = host opens it.' })])]));
       const tt = el('div', { class: 'diff-tabs' });
       [[0, 'Off'], [60, '1:00'], [120, '2:00'], [180, '3:00'], [300, '5:00']].forEach(([v, t]) => tt.appendChild(el('button', { class: (lc.timer || 0) === v ? 'active' : '', text: t, onclick: () => set({ timer: v }) })));

@@ -20,7 +20,6 @@ function sanitizeSettings(s) {
   return { chaos: !!s.chaos, chaosDelay: d === 0 || (d >= 3 && d <= 20) ? d : 10 };
 }
 // Chaos lands chaosDelay seconds after the tap (host sets 3-20s); a vote opening in that window cancels it.
-const CHAOS_KEEP_ODDS = 0.5;   // the Weasel who causes chaos has a 50% chance of staying the Weasel
 const socketOf = (room, id) => { const p = room.players.find(x => x.id === id); return p && p.socketId; };
 
 // Weighted random pick: each time you were the Weasel in the last 4 games cuts your odds by 60%.
@@ -144,8 +143,8 @@ function fireChaos(room) {
   const r = room.round;
   const ids = room.players.map(p => p.id);
   const old = r.spyId;
-  const others = ids.filter(id => id !== old);
-  const spyId = (!others.length || (ids.includes(old) && Math.random() < CHAOS_KEEP_ODDS)) ? old : others[Math.floor(Math.random() * others.length)];
+  // Fully random re-pick across everyone (the old Weasel has the same 1-in-N chance as anyone)
+  const spyId = ids[Math.floor(Math.random() * ids.length)];
   const d = deal(room, ids, spyId);
   Object.assign(r, { spyId, location: d.location, board: d.board, jobs: d.jobs });
   // Fairness history tracks who ended up as the Weasel

@@ -8,11 +8,12 @@ let io = null;
 let broadcast = () => {};
 function init(socketIo, bc) { io = socketIo; if (bc) broadcast = bc; }
 
-function defaultSettings() { return { peek: true, timer: 0 }; }
+// The Peek was removed at the group's request; peekOn is always false.
+function defaultSettings() { return { peek: false, timer: 0 }; }
 function sanitizeSettings(s) {
   s = s || {};
   const timer = parseInt(s.timer, 10);
-  return { peek: s.peek !== false, timer: [0, 60, 120, 180, 300].includes(timer) ? timer : 0 };
+  return { peek: false, timer: [0, 60, 120, 180, 300].includes(timer) ? timer : 0 };
 }
 
 const socketOf = (room, id) => { const p = room.players.find(x => x.id === id); return p && p.socketId; };
