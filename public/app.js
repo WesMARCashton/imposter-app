@@ -636,7 +636,15 @@
       if (room.players.length > 6) children.push(el('p', { class: 'error-text', text: 'Clue supports up to 6 players.' }));
       children.push(startBtn('Start Clue'));
     } else if (isHost && game === 'offmap') {
-      const om = room.settings.offmap || { chaos: false, chaosDelay: 10, chaosWait: true };
+      const om = room.settings.offmap || { chaos: false, chaosDelay: 10, chaosWait: true, decoy: false };
+      const swD = el('label', { class: 'switch' });
+      const cbD = el('input', { type: 'checkbox' }); cbD.checked = !!om.decoy;
+      cbD.addEventListener('change', () => updateSettings({ offmap: { ...om, decoy: cbD.checked, chaos: cbD.checked ? false : om.chaos } }));
+      swD.appendChild(cbD); swD.appendChild(el('span', { class: 'track' }));
+      children.push(el('div', { class: 'settings-row' }, [
+        el('div', {}, [el('div', { class: 'label', text: '\ud83c\udfad Decoy mode' }), el('div', { class: 'sub', text: 'The Weasel doesn\u2019t know. They get a similar wrong location.' })]), swD
+      ]));
+      if (!om.decoy) {
       const sw = el('label', { class: 'switch' });
       const cb = el('input', { type: 'checkbox' }); cb.checked = !!om.chaos;
       cb.addEventListener('change', () => updateSettings({ offmap: { ...om, chaos: cb.checked } }));
@@ -670,6 +678,7 @@
           el('div', {}, [el('div', { class: 'label', text: '2-minute lock' }), el('div', { class: 'sub', text: 'Chaos can\u2019t be used in the first 2 minutes' })]), sw2
         ]));
       }
+      } else children.push(el('p', { class: 'sub', text: 'Chaos mode is off while Decoy mode is on (the Weasel doesn\u2019t know they\u2019re the Weasel).' }));
       children.push(el('div', { style: 'height:18px' }));
       children.push(startBtn('Start The Weasel'));
     } else if (isHost) {

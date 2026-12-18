@@ -152,7 +152,14 @@
     const role = A.state.myRole;
     if (lb && role && role.chaosUnlockAt) {
       const left = role.chaosUnlockAt - (Date.now() + O.skew);
-      if (left <= 0) A.render(); else lb.textContent = '\ud83d\udd12 Chaos unlocks in ' + fmtMs(left);
+      if (left <= 0) A.render(); else lb.textContent = lb.dataset.label + fmtMs(left);
+    }
+    // Vote lock countdown (first 1:30 of questions)
+    const vl = document.querySelectorAll('.om-vote-lock');
+    const rr = A.state.room && A.state.room.round;
+    if (vl.length && rr && rr.voteUnlockAt) {
+      const left = rr.voteUnlockAt - (Date.now() + O.skew);
+      if (left <= 0) A.render(); else vl.forEach(n => { n.textContent = n.dataset.label + fmtMs(left); });
     }
     const t = document.getElementById('om-timer');
     const r = A.state.room && A.state.room.round;
@@ -196,7 +203,7 @@
     const timer = remainingText(r);
     if (timer) out.push(el('div', { class: 'timer om-timer', id: 'om-timer', text: timer }));
     out.push(el('h2', { text: `${r.firstAskerName}${r.firstAskerId === ctx.me ? ' (you)' : ''} asks first.` }));
-    if (r.chaosFired) out.push(el('div', { class: 'om-chaos-note', text: '\ud83c\udf00 Chaos was used this round. Everything was re-dealt. Peek at your card again.' }));
+    if (r.chaosFired) out.push(el('div', { class: 'om-chaos-note', text: (r.chaosCount > 1 ? '\ud83c\udf00\ud83c\udf00 Chaos struck twice this round.' : '\ud83c\udf00 Chaos was used this round.') + ' Everything was re-dealt. Peek at your card again.' }));
     out.push(el('p', { text: 'Ask one player a question about the location. Whoever answers asks next. Too vague and you look like the Weasel; too specific and the Weasel figures it out.' }));
     if (isSpy && O.guessMode) {
       out.push(el('div', { class: 'om-guess-banner', text: 'Tap the location you think it is. One shot.' }));
@@ -209,20 +216,37 @@
       if (isSpy && A.state.myRole.noEarlyGuess) out.push(el('div', { class: 'om-chaos-note', text: '\ud83c\udf00 Chaos backfired: you\u2019re still the Weasel, so no early guess this round. Survive the vote.' }));
       else if (isSpy) out.push(el('button', { class: 'danger', text: 'I know where we are \u2014 Guess', onclick: () => { O.guessMode = true; A.render(); } }));
       const unlockIn = isSpy && A.state.myRole.chaosUnlockAt ? A.state.myRole.chaosUnlockAt - (Date.now() + O.skew) : 0;
+      const stage = A.state.myRole.chaosStage || 1;
+      const lockLabel = stage === 2 ? '\ud83d\udd12 Chaos #2 unlocks in ' : '\ud83d\udd12 Chaos unlocks in ';
       if (isSpy && A.state.myRole.canChaos && unlockIn > 0) {
-        const lockBtn = el('button', { class: 'om-chaos-btn locked', id: 'om-chaos-lock', text: '\ud83d\udd12 Chaos unlocks in ' + fmtMs(unlockIn) });
+        const lockBtn = el('button', { class: 'om-chaos-btn locked', id: 'om-chaos-lock', text: lockLabel + fmtMs(unlockIn) });
+        lockBtn.dataset.label = lockLabel;
         lockBtn.disabled = true;
         out.push(lockBtn);
       } else if (isSpy && A.state.myRole.canChaos) out.push(el('button', {
-        class: 'om-chaos-btn', text: '\ud83c\udf00 Cause Chaos',
+        class: 'om-chaos-btn', text: stage === 2 ? '\ud83c\udf00 Cause Chaos #2' : '\ud83c\udf00 Cause Chaos',
         onclick: () => {
           const dl = A.state.myRole.chaosDelay;
-          if (!confirm(`Cause chaos? Everything gets re-dealt ${dl === 0 ? 'at a random moment in the next 3\u201320 seconds' : 'in ' + (dl || 10) + ' seconds'}, unless a vote opens first. The new Weasel is picked at random from everyone. One use per round.`)) return;
+          const when = dl === 0 ? 'at a random moment in the next 3\u201320 seconds' : 'in ' + (dl || 10) + ' seconds';
+          const msg = stage === 2
+            ? `Cause chaos #2? Everything gets re-dealt ${when}, and a vote can\u2019t stop it. The new Weasel is picked at random.`
+            : `Cause chaos? Everything gets re-dealt ${when}, unless a vote opens first. The new Weasel is picked at random from everyone.`;
+          if (!confirm(msg)) return;
           A.state.myRole.canChaos = false;
           socket.emit('om_chaos', { code: A.state.code, playerId: A.state.playerId });
           A.render();
         }
       }));
+    }
+    // Voting is locked for the first 1:30 of questions
+    const voteLeft = r.voteUnlockAt ? r.voteUnlockAt - (Date.now() + O.skew) : 0;
+    if (voteLeft > 0) {
+      const lock = el('button', { class: 'om-request-btn om-vote-lock', text: '\ud83d\udd12 Voting opens in ' + fmtMs(voteLeft) });
+      lock.dataset.label = '\ud83d\udd12 Voting opens in ';
+      lock.disabled = true;
+      out.push(el('div', { class: 'om-request' }, [lock, el('div', { class: 'om-request-count', text: 'Nobody can call a vote in the first 1:30.' })]));
+      out.push(el('div', { class: 'spacer' }));
+      return out;
     }
     // Anonymous vote request: majority of players opens voting
     const asked = !!O.requestedVote;
@@ -303,6 +327,7 @@
       ]),
       svgBox(WEASEL_SVG, 'w-final-logo om-final-logo'),
       res.chaosBlocked ? el('div', { class: 'om-chaos-note', text: '\ud83c\udf00 The Weasel tried to cause chaos, but the vote got there first.' }) : null,
+      res.decoyLocation ? el('div', { class: 'om-chaos-note', text: `\ud83c\udfad Decoy mode: the Weasel thought they were at ${res.decoyLocation}.` }) : null,
       el('div', { class: 'om-answer' }, [
         el('div', { class: 'label-sm', text: 'The location was' }),
         el('div', { class: 'om-answer-loc', text: res.location }),

@@ -51,9 +51,14 @@
         ['Ending the round', [
           'The Weasel can tap "I know where we are" at any time and guess. Right = Weasel wins. Wrong = Crew wins. If the Weasel gets voted out, they get 15 seconds to name the location and steal the win.',
           'Anyone can quietly tap "Ask for a vote". When a majority of players ask, voting opens (nobody sees who asked).',
-          'There\u2019s no timer. The host calls the vote, or it opens when a majority quietly asks for one. Everyone votes on who the Weasel is. Host hit it by mistake? "Back to questions" resumes the round.',
+          'There\u2019s no timer, but nobody can call a vote in the first 1:30. After that the host calls the vote, or it opens when a majority quietly asks for one. Everyone votes on who the Weasel is. Host hit it by mistake? "Back to questions" resumes the round.',
           'If the Weasel gets the most votes, they get one last guess at the location to steal the win.',
           'Wrong person voted out, or a tie = Weasel wins.'
+        ]],
+        ['\ud83c\udfad Decoy mode (optional)', [
+          'The Weasel doesn\u2019t know they\u2019re the Weasel. They get a location and job like everyone else, but their location is a similar, wrong one (Pharmacy instead of Hospital).',
+          'Everyone, the Weasel included, is hunting for the odd one out. Can\u2019t be combined with Chaos mode.',
+          'If the Weasel is voted out, they find out and get 15 seconds to guess the real location.'
         ]],
         ['\ud83c\udf00 Chaos mode (optional)', [
           'Once per round, the Weasel can tap Cause Chaos.',
@@ -62,6 +67,8 @@
           'The new Weasel is picked completely at random. Whoever caused it has the same odds as everyone else.',
           'Chaos can only happen once per round, even if the Weasel changes.',
           'With the 2-minute lock on (host setting), the button doesn\u2019t work until 2 minutes into the questions.',
+          'Chaos #2: three minutes after the first chaos lands (or gets blocked), whoever is the Weasel can cause chaos again. A vote can\u2019t stop this one.',
+          'Three in a row: if you\u2019re the Weasel for the original deal and both chaos re-deals, the backfire is lifted and you can guess again.',
           'Backfire: if the Weasel who caused chaos is picked as the Weasel again, they lose the early "I know where we are" guess for the round.'
         ]]
       ]
