@@ -5,7 +5,7 @@
 const { shuffle } = require('../util');
 
 const MIN_PLAYERS = 5;
-const ROLE_NAMES = { wolf: 'Werewolf', seer: 'Seer', doctor: 'Doctor', villager: 'Villager' };
+const ROLE_NAMES = { wolf: 'Werewolf', seer: 'Seer', doctor: 'Doctor', villager: 'Villager', priest: 'Priest' };
 
 const HUNT_OPTIONS = [0, 30, 45, 60];
 // Pack chat: tap-only messages (no typing) so it's fast and quiet at the table
@@ -23,12 +23,12 @@ let io = null;
 let broadcast = () => {};
 function init(socketIo, broadcastFn) { io = socketIo; if (broadcastFn) broadcast = broadcastFn; }
 
-function defaultSettings() { return { wolves: 0, seer: true, doctor: true, hunt: 45 }; }
+function defaultSettings() { return { wolves: 0, seer: true, doctor: true, hunt: 45, priest: false }; }
 function sanitizeSettings(s) {
   s = s || {};
   const w = parseInt(s.wolves, 10);
   const h = parseInt(s.hunt, 10);
-  return { wolves: [0, 1, 2, 3].includes(w) ? w : 0, seer: s.seer !== false, doctor: s.doctor !== false, hunt: HUNT_OPTIONS.includes(h) ? h : 45 };
+  return { wolves: [0, 1, 2, 3].includes(w) ? w : 0, seer: s.seer !== false, doctor: s.doctor !== false, hunt: HUNT_OPTIONS.includes(h) ? h : 45, priest: !!s.priest };
 }
 const autoWolves = (n) => (n >= 10 ? 3 : n >= 7 ? 2 : 1);
 
@@ -46,6 +46,8 @@ function start(room) {
   for (; i < nWolves; i++) roles[ids[i]] = 'wolf';
   if (s.seer) roles[ids[i++]] = 'seer';
   if (s.doctor) roles[ids[i++]] = 'doctor';
+  // Priest: a villager who, if the wolves pick them on night 1, swaps places with one random wolf
+  if (s.priest && i < ids.length) roles[ids[i++]] = 'priest';
   for (; i < ids.length; i++) roles[ids[i]] = 'villager';
 
   room.round = {
@@ -60,6 +62,7 @@ function start(room) {
     night: null,
     lastProtected: null,
     seerResults: [],
+    priestSwap: null, // { priestId, wolfId } if the night-1 swap happened
     dawn: null,
     votes: {},
     lynch: null,
@@ -180,7 +183,7 @@ function resolveNight(room) {
   Object.entries(n.picks).forEach(([k, v]) => {
     if (isWolf(r, k)) wolfPicks[k] = v;
     else if (r.roles[k] === 'doctor') doctorPick = v;
-    else if (r.roles[k] === 'villager') villagerPicks[k] = v;
+    else if (r.roles[k] === 'villager' || r.roles[k] === 'priest') villagerPicks[k] = v;
   });
   // The pack must agree. If they're still split (timer ran out / host ended the night), the hunt fails.
   const agreed = packAgreed(r) && aliveWolves(r).length > 0;
@@ -194,7 +197,19 @@ function resolveNight(room) {
     noKill: !victim,
     suspect: sus.length === 1 ? r.names[sus[0]] : null
   };
-  if (victim && victim !== doctorPick) {
+  // Priest, night 1 only: nobody dies. The Priest becomes a wolf, one random wolf becomes a villager.
+  // The village just sees a quiet night.
+  const priestNight = victim && victim !== doctorPick && r.dayNum === 1 && r.roles[victim] === 'priest';
+  if (priestNight) {
+    const pack = aliveWolves(r);
+    const turned = pack[Math.floor(Math.random() * pack.length)];
+    r.roles[turned] = 'villager';
+    r.roles[victim] = 'wolf';
+    r.priestSwap = { priestId: victim, wolfId: turned };
+    r.dawn.noKill = true;
+    room.players.forEach(p => resendPrivate(room, p.id));
+    [victim, turned].forEach(id => { const sid = socketOf(room, id); if (sid) io.to(sid).emit('ww_converted', { role: r.roles[id] }); });
+  } else if (victim && victim !== doctorPick) {
     r.alive = r.alive.filter(x => x !== victim);
     Object.assign(r.dawn, { victimId: victim, victimName: r.names[victim], victimRole: ROLE_NAMES[r.roles[victim]] });
   }
@@ -238,7 +253,7 @@ function checkWin(room) {
 function finish(room, winner) {
   const r = room.round;
   clearTimer(r);
-  r.result = { winner };
+  r.result = { winner, priestSwap: r.priestSwap ? { priest: r.names[r.priestSwap.priestId], wolf: r.names[r.priestSwap.wolfId] } : null };
   // keep dawn/lynch info so the final screen can show what just happened
   r.phase = 'results';
 }

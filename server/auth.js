@@ -156,4 +156,4 @@ function router() {
   return r;
 }
 
-module.exports = { init, router, userFromCookie, enabled, _test: { parseCookies, cleanName } };
+module.exports = { init, router, userFromCookie, enabled, pool: () => pool, _test: { parseCookies, cleanName } };

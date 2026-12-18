@@ -205,6 +205,7 @@
           '\ud83d\udc3a Werewolves (1\u20133): pick someone to eliminate each night. They know each other.',
           '\ud83d\udd2e Seer: each night, check one player to learn if they\u2019re a Werewolf.',
           '\ud83e\ude7a Doctor: each night, protect one player (yourself allowed, not the same person twice in a row).',
+          '\u271d\ufe0f Priest (optional): a villager. If the wolves kill the Priest on night 1, nobody dies: the Priest becomes a wolf and one random wolf becomes a villager. The village just sees a quiet night. After night 1, the Priest is an ordinary villager.',
           '\ud83e\uddd1\u200d\ud83c\udf3e Villagers: no power \u2014 just your wits.'
         ]],
         ['Night', [

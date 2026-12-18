@@ -305,10 +305,12 @@
     const actions = me ? [
       el('button', { class: 'primary', text: 'Host a Game', onclick: () => createRoom(me.name) }),
       el('button', { class: 'secondary', text: 'Join a Game', onclick: () => { state.view = 'join-name'; state.error = ''; render(); } }),
+      el('button', { class: 'ghost', text: '\ud83c\udfc6 Leaderboard', onclick: () => App.openLeaderboard && App.openLeaderboard() }),
       el('button', { class: 'ghost', text: 'How to play', onclick: () => showHelp() })
     ] : [
       el('button', { class: 'primary', text: 'Host a Game', onclick: () => { state.view = 'host-name'; state.error = ''; render(); } }),
       el('button', { class: 'secondary', text: 'Join a Game', onclick: () => { state.view = 'join-name'; state.error = ''; render(); } }),
+      el('button', { class: 'ghost', text: '\ud83c\udfc6 Leaderboard', onclick: () => App.openLeaderboard && App.openLeaderboard() }),
       el('button', { class: 'ghost', text: 'How to play', onclick: () => showHelp() })
     ];
     screen([
@@ -364,7 +366,10 @@
         const r = await fetch('/api/me', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ theme: id }) }).then(x => x.json()).catch(() => ({ error: 'x' }));
         if (r.error) { state.me.theme = prev; applyNameTheme(); state.error = 'Couldn\u2019t save background'; render(); }
       }),
+      el('div', { class: 'label', style: 'margin-top:18px', text: '\ud83d\udcca My stats' }),
+      window.App && window.App.myStatsBlock ? window.App.myStatsBlock() : null,
       el('div', { class: 'stack top' }, [
+        el('button', { class: 'secondary', text: '\ud83c\udfc6 Leaderboard', onclick: () => App.openLeaderboard && App.openLeaderboard() }),
         me.admin ? el('button', { class: 'secondary', text: 'Assign backgrounds (admin)', onclick: () => { state.view = 'admin'; state.error = ''; render(); } }) : null,
         el('button', {
           class: 'ghost', text: 'Sign out', onclick: async () => {
@@ -573,7 +578,7 @@
       children.push(el('div', { style: 'height:12px' }));
       children.push(startBtn('Start Liar\'s Dice'));
     } else if (isHost && game === 'werewolf') {
-      const ws = room.settings.werewolf || { wolves: 0, seer: true, doctor: true, hunt: 45 };
+      const ws = room.settings.werewolf || { wolves: 0, seer: true, doctor: true, hunt: 45, priest: false };
       const set = (patch) => updateSettings({ werewolf: { ...ws, ...patch } });
       children.push(el('div', { class: 'settings-row' }, [el('div', {}, [el('div', { class: 'label', text: 'Werewolves' }), el('div', { class: 'sub', text: 'Auto = 1 for 5\u20136 players, 2 for 7\u20139, 3 for 10+' })])]));
       const wt = el('div', { class: 'diff-tabs' });
@@ -589,6 +594,7 @@
       children.push(el('div', { style: 'height:10px' }));
       children.push(toggle('Seer', 'Checks one player each night', 'seer'));
       children.push(toggle('Doctor', 'Protects one player each night', 'doctor'));
+      children.push(toggle('\u271d\ufe0f Priest', 'If the wolves kill the Priest on night 1, the Priest turns wolf and one wolf turns villager', 'priest'));
       children.push(el('div', { class: 'settings-row' }, [el('div', {}, [el('div', { class: 'label', text: 'Hunt timer' }), el('div', { class: 'sub', text: 'Night ends when time runs out. Wolves still split = the hunt fails.' })])]));
       const ht = el('div', { class: 'diff-tabs' });
       [[0, 'Off'], [30, '30s'], [45, '45s'], [60, '60s']].forEach(([v, t]) => ht.appendChild(el('button', { class: (ws.hunt == null ? 45 : ws.hunt) === v ? 'active' : '', text: t, onclick: () => set({ hunt: v }) })));
