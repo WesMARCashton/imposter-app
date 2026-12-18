@@ -880,3 +880,6 @@ body[data-theme] .sc-writing .sc-head { background: rgb(22, 25, 30); border-radi
 .ms-row span:first-child { color: var(--muted); }
 .ms-win { color: var(--safe); font-weight: 700; }
 .ms-loss { color: var(--danger); font-weight: 700; }
+.ww-seer-log { margin-top: 10px; width: 100%; display: flex; flex-direction: column; gap: 4px; }
+.ww-seer-row { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; padding: 5px 10px; border-radius: 8px; background: rgba(255,255,255,0.08); }
+.ww-seer-row.wolf { background: rgba(194,73,73,0.3); font-weight: 700; }

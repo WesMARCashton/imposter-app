@@ -43,12 +43,13 @@
   const note = (text) => el('p', { class: 'center-note', text });
   const hostBtn = (text, cls) => el('button', { class: cls || 'primary', text, onclick: () => emit('ww_advance') });
 
-  const ICONS = { wolf: '🐺', seer: '🔮', doctor: '🩺', villager: '🧑‍🌾' };
+  const ICONS = { wolf: '🐺', seer: '🔮', doctor: '🩺', villager: '🧑‍🌾', priest: '✝️' };
   const DESC = {
     wolf: 'Each night, pick someone to eliminate. Blend in during the day.',
     seer: 'Each night, check one player to learn if they\'re a Werewolf.',
     doctor: 'Each night, protect one player (yourself allowed, not the same person twice in a row).',
-    villager: 'Find the Werewolves and vote them out during the day.'
+    villager: 'Find the Werewolves and vote them out during the day.',
+    priest: 'You\'re a villager with a blessing: if the wolves bite you on night 1, you turn into a wolf and one of them is cured.'
   };
 
   // Priest swap: the converted players get a buzz and a flash
@@ -66,7 +67,7 @@
 
   socket.on('ww_you', (me) => {
     W.me = me;
-    A.state.myRole = { game: 'werewolf', role: me.role, roleName: me.roleName, wolves: me.wolves };
+    A.state.myRole = { game: 'werewolf', role: me.role, roleName: me.roleName, wolves: me.wolves, seerResults: me.seerResults || [] };
     if (A.state.view === 'werewolf') A.render();
   });
 
@@ -81,6 +82,9 @@
       el('div', { class: 'role-label' + (role.role === 'wolf' ? ' weasel' : ' crew'), text: 'YOU ARE THE ' + String(role.roleName || '').toUpperCase() }),
       el('div', { class: 'category-tag', text: DESC[role.role] || '' }),
       el('div', { class: 'category-tag', text: role.role === 'wolf' && role.wolves && role.wolves.length ? 'Your pack: ' + role.wolves.join(', ') : ' ' })
+      // Seer: every check stays on the card, so a result is never lost if the night ends right after
+      , role.role === 'seer' && role.seerResults && role.seerResults.length ? el('div', { class: 'ww-seer-log' }, role.seerResults.map(x =>
+        el('div', { class: 'ww-seer-row' + (x.isWolf ? ' wolf' : '') }, [el('span', { text: 'Night ' + x.night + ': ' + x.name }), el('span', { text: x.isWolf ? '\ud83d\udc3a WOLF' : 'not a wolf' })]))) : null
     ]));
     const startPeek = (e) => { e.preventDefault(); card.classList.add('peeking'); hint.textContent = 'Release to hide'; };
     const endPeek = () => { card.classList.remove('peeking'); hint.textContent = 'Press and hold to peek'; };
