@@ -15,6 +15,7 @@ const liarsdice = require('./games/liarsdice');
 const scatter = require('./games/scatter');
 const lying = require('./games/lying');
 const auth = require('./auth');
+const stats = require('./stats');
 
 const app = express();
 const server = http.createServer(app);
@@ -35,8 +36,9 @@ const GAMES = ['undercover', ...Object.keys(MODULES)];
 const moduleOf = (room) => room && room.round && MODULES[room.round.game];
 
 app.set('trust proxy', 1);
-auth.init();
+auth.init().then(() => stats.init());
 app.use(auth.router());
+app.use(stats.router());
 app.use(express.static(path.join(__dirname, '..', 'public')));
 app.get('/health', (req, res) => res.json({ status: 'ok' }));
 
@@ -85,6 +87,7 @@ function broadcastRoom(code) {
   io.to(code).emit('room_update', publicRoom(room));
   const mod = moduleOf(room);
   if (mod && mod.syncPrivate) mod.syncPrivate(room);
+  stats.maybeRecord(room); // saves finished games for signed-in players (once per game)
 }
 
 function findRoomByPlayer(playerId) {
@@ -108,7 +111,7 @@ io.on('connection', (socket) => {
       hostId: playerId,
       phase: 'lobby',
       settings: { game: 'undercover', imposterCount: 1, mrWhite: false, difficulty: 'medium', offmap: offmap.defaultSettings(), clue: clue.defaultSettings(), target: target.defaultSettings(), werewolf: werewolf.defaultSettings(), calledshot: calledshot.defaultSettings(), liarsdice: liarsdice.defaultSettings(), scatter: scatter.defaultSettings(), lying: lying.defaultSettings() },
-      players: [{ id: playerId, name: name.trim().slice(0, 20), connected: true, socketId: socket.id }],
+      players: [{ id: playerId, name: name.trim().slice(0, 20), connected: true, socketId: socket.id, email: u ? u.email : null }],
       round: null
     };
     socket.join(code);
@@ -127,7 +130,7 @@ io.on('connection', (socket) => {
     if (room.phase !== 'lobby') return cb({ ok: false, error: 'Game already in progress' });
     if (!name || !name.trim()) return cb({ ok: false, error: 'Name required' });
     const playerId = genId();
-    room.players.push({ id: playerId, name: name.trim().slice(0, 20), connected: true, socketId: socket.id });
+    room.players.push({ id: playerId, name: name.trim().slice(0, 20), connected: true, socketId: socket.id, email: u ? u.email : null });
     socket.join(code);
     socket.data.playerId = playerId;
     socket.data.roomCode = code;
@@ -143,6 +146,7 @@ io.on('connection', (socket) => {
     if (!player) return cb({ ok: false, error: 'Player not found' });
     player.connected = true;
     player.socketId = socket.id;
+    if (socket.data.userP) socket.data.userP.then(u => { if (u) player.email = u.email; });
     socket.join(code);
     socket.data.playerId = playerId;
     socket.data.roomCode = code;

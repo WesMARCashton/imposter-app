@@ -51,6 +51,19 @@
     villager: 'Find the Werewolves and vote them out during the day.'
   };
 
+  // Priest swap: the converted players get a buzz and a flash
+  socket.on('ww_converted', ({ role }) => {
+    try { if (navigator.vibrate) navigator.vibrate([300, 100, 300, 100, 600]); } catch (e) { /* ignore */ }
+    const wolf = role === 'wolf';
+    const f = el('div', { class: 'om-flash ww-convert-flash' + (wolf ? ' wolf' : '') }, [
+      el('div', { class: 'om-chaos-swirl', text: wolf ? '\ud83d\udc3a' : '\u271d\ufe0f' }),
+      el('div', { class: 'om-flash-text', text: wolf ? 'YOU\u2019RE A WOLF NOW' : 'YOU\u2019RE A VILLAGER NOW' }),
+      el('div', { class: 'om-chaos-sub', text: wolf ? 'You were the Priest. The pack bit you, and you turned. Hunt with them now.' : 'You bit the Priest. It cured you. You\u2019re on the village\u2019s side now.' })
+    ]);
+    document.body.appendChild(f);
+    setTimeout(() => f.remove(), 4500);
+  });
+
   socket.on('ww_you', (me) => {
     W.me = me;
     A.state.myRole = { game: 'werewolf', role: me.role, roleName: me.roleName, wolves: me.wolves };
@@ -115,7 +128,8 @@
         wolf: 'Who do you eliminate tonight?',
         seer: 'Whose role do you want to check?',
         doctor: 'Who do you protect tonight?',
-        villager: 'Who do you suspect? (Keeps everyone tapping. Top suspect is announced at dawn.)'
+        villager: 'Who do you suspect? (Keeps everyone tapping. Top suspect is announced at dawn.)',
+        priest: 'Who do you suspect? (Keeps everyone tapping. Top suspect is announced at dawn.)'
       };
       out.push(el('h2', { text: prompts[me.role] }));
       if (me.role === 'wolf' && me.packSize > 1) {
@@ -216,6 +230,7 @@
     ])];
     if (r.dawn && r.dawn.victimName) out.push(note(`Last night: ${r.dawn.victimName} was killed.`));
     if (r.lynch && r.lynch.id) out.push(note(`Voted out: ${r.lynch.name}.`));
+    if (r.result.priestSwap) out.push(el('div', { class: 'om-chaos-note', text: `\u271d\ufe0f Night 1 twist: the wolves bit ${r.result.priestSwap.priest}, the Priest. ${r.result.priestSwap.priest} turned into a wolf and ${r.result.priestSwap.wolf} was cured.` }));
     const list = el('div', { class: 'role-reveal-list' });
     r.players.forEach(p => list.appendChild(el('div', { class: 'role-reveal-row' }, [
       el('span', { text: (p.alive ? '' : '💀 ') + p.name }),
