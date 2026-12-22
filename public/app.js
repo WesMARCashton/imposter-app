@@ -649,14 +649,14 @@
       cbM.addEventListener('change', () => updateSettings({ offmap: { ...om, mole: cbM.checked } }));
       swM.appendChild(cbM); swM.appendChild(el('span', { class: 'track' }));
       children.push(el('div', { class: 'settings-row' }, [
-        el('div', {}, [el('div', { class: 'label', text: '\ud83d\udd75\ufe0f Mole mode' }), el('div', { class: 'sub', text: 'Reverse: a few hidden moles know the location. Catch them all.' })]), swM
+        el('div', {}, [el('div', { class: 'label', text: '\ud83d\udc3e Weasel Pack' }), el('div', { class: 'sub', text: '1\u20133 Weasels at a similar but different location. Catch them all.' })]), swM
       ]));
       if (om.mole) {
         const maxM = Math.max(1, Math.min(3, Math.floor((room.players.length - 1) / 2)));
         const mc = Math.min(om.moles || 1, maxM);
         const setM = (v) => updateSettings({ offmap: { ...om, moles: Math.min(maxM, Math.max(1, v)) } });
         children.push(el('div', { class: 'settings-row' }, [
-          el('div', {}, [el('div', { class: 'label', text: 'Number of moles' }), el('div', { class: 'sub', text: `Up to ${maxM} with ${room.players.length} players` })]),
+          el('div', {}, [el('div', { class: 'label', text: 'Number of Weasels' }), el('div', { class: 'sub', text: `Up to ${maxM} with ${room.players.length} players` })]),
           el('div', { class: 'stepper' }, [
             el('button', { class: 'secondary small', text: '\u2212', onclick: () => setM(mc - 1) }),
             el('span', { class: 'val', text: mc }),
