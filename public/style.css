@@ -883,3 +883,10 @@ body[data-theme] .sc-writing .sc-head { background: rgb(22, 25, 30); border-radi
 .ww-seer-log { margin-top: 10px; width: 100%; display: flex; flex-direction: column; gap: 4px; }
 .ww-seer-row { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; padding: 5px 10px; border-radius: 8px; background: rgba(255,255,255,0.08); }
 .ww-seer-row.wolf { background: rgba(194,73,73,0.3); font-weight: 700; }
+
+/* ---- The Weasel: Mole mode ---- */
+.om-mole-icon { font-size: 64px; line-height: 1; }
+.om-mole-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.om-mole-left { font-weight: 700; color: var(--amber); white-space: nowrap; }
+.om-loc.picked { border-color: var(--amber); background: var(--amber-dim); color: var(--amber); font-weight: 700; }
+.om-mole-big { font-size: 110px; line-height: 1; }

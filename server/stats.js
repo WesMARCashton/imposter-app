@@ -48,6 +48,13 @@ function outcomes(room) {
     }
     case 'offmap': {
       const res = r.result; if (!res) return [];
+      if (r.mode === 'mole') {
+        const top = topIds(r.points);
+        return ids.filter(id => r.points[id] !== undefined).map(id => ({
+          id, won: top.includes(id), role: r.moles.includes(id) ? 'mole' : 'detective', points: r.points[id],
+          extra: { mode: 'mole', survived: r.alive.includes(id), rightVotes: r.rightVotes[id] || 0, rightLocation: r.lastGuess[id] === r.location }
+        }));
+      }
       return ids.map(id => {
         const weasel = id === r.spyId;
         const won = weasel ? res.winner === 'spy' : res.winner === 'crew';
@@ -168,6 +175,12 @@ function gameStats(game, rows) {
       steals: we.filter(x => x.extra && x.extra.stole).length,
       correctVotes: votes.filter(x => x.extra.votedRight).length, votesCast: votes.length,
       detectivePct: pct(votes.filter(x => x.extra.votedRight).length, votes.length)
+    });
+    const mo = by('mole'), de = by('detective');
+    if (mo.length || de.length) Object.assign(s, {
+      moleGames: mo.length + de.length, asMole: mo.length, moleTopScores: wins(mo),
+      molesCaught: de.reduce((n, x) => n + ((x.extra && x.extra.rightVotes) || 0), 0),
+      locationsNailed: de.filter(x => x.extra && x.extra.rightLocation).length
     });
   } else if (game === 'werewolf') {
     const wo = by('wolf');

@@ -3,6 +3,7 @@
 
 const { shuffle } = require('../util');
 const { LOCATIONS } = require('../offmap-content');
+const mole = require('./offmap-mole');
 
 const MIN_PLAYERS = 3;
 const TIMER_OPTIONS = [0, 5, 8, 10, 15];
@@ -14,9 +15,10 @@ const VOTE_LOCK_MS = 90 * 1000;       // nobody can open a vote in the first 1:3
 let io = null;
 let broadcast = () => {};
 
-function init(socketIo, broadcastFn) { io = socketIo; broadcast = broadcastFn; }
+function init(socketIo, broadcastFn) { io = socketIo; broadcast = broadcastFn; mole.init(socketIo, broadcastFn); }
+const isMole = (room) => !!(room.round && room.round.mode === 'mole');
 // No round timer: the host calls the vote or a majority asks for one.
-function defaultSettings() { return { chaos: false, chaosDelay: 10, chaosWait: true, decoy: false }; }
+function defaultSettings() { return { chaos: false, chaosDelay: 10, chaosWait: true, decoy: false, mole: false, moles: 1 }; }
 function sanitizeSettings(s) {
   s = s || {};
   const d = parseInt(s.chaosDelay, 10);
@@ -24,8 +26,11 @@ function sanitizeSettings(s) {
   // chaosWait: the chaos button stays locked for the first 2 minutes of questions
   // decoy: the Weasel doesn't know they're the Weasel; they get a similar (wrong) location. Chaos needs a Weasel who
   // knows, so it can't run alongside Decoy mode.
-  const decoy = !!s.decoy;
-  return { chaos: !!s.chaos && !decoy, chaosDelay: d === 0 || (d >= 3 && d <= 20) ? d : 10, chaosWait: s.chaosWait !== false, decoy };
+  // mole: Mole mode (reverse) replaces the single Weasel, so Chaos and Decoy are off with it
+  const moleMode = !!s.mole;
+  const m = parseInt(s.moles, 10);
+  const decoy = !!s.decoy && !moleMode;
+  return { chaos: !!s.chaos && !decoy && !moleMode, chaosDelay: d === 0 || (d >= 3 && d <= 20) ? d : 10, chaosWait: s.chaosWait !== false, decoy, mole: moleMode, moles: m >= 1 && m <= 3 ? m : 1 };
 }
 // Chaos lands chaosDelay seconds after the tap (host sets 3-20s); a vote opening in that window cancels it.
 const socketOf = (room, id) => { const p = room.players.find(x => x.id === id); return p && p.socketId; };
@@ -88,6 +93,8 @@ function deal(room, ids, spyId, decoyMode) {
 
 function start(room) {
   const ids = room.players.map(p => p.id);
+  const ms = sanitizeSettings(room.settings.offmap);
+  if (ms.mole) return mole.start(room, ms, nextAsker(room, ids));
   const spyId = pickSpy(room, ids);
   room.offmapRecentSpies = [...(room.offmapRecentSpies || []), spyId].slice(-4);
   const s = sanitizeSettings(room.settings.offmap);
@@ -160,8 +167,8 @@ function sendRole(room, id) {
   });
 }
 
-function resendPrivate(room, id) { if (room.round) sendRole(room, id); }
-function cleanup(room) { const r = room.round; if (!r) return; clearTimer(r); if (r.chaosTimer) { clearTimeout(r.chaosTimer); r.chaosTimer = null; } }
+function resendPrivate(room, id) { if (!room.round) return; if (isMole(room)) mole.sendRole(room, id); else sendRole(room, id); }
+function cleanup(room) { const r = room.round; if (!r || isMole(room)) return; clearTimer(r); if (r.chaosTimer) { clearTimeout(r.chaosTimer); r.chaosTimer = null; } }
 
 function clearTimer(r) { if (r.timer) { clearTimeout(r.timer); r.timer = null; } }
 
@@ -177,6 +184,7 @@ function startTimer(room, ms) {
 // Chaos: the Weasel can re-deal the whole round. Chaos 1 can be stopped by a vote opening during its delay.
 // Chaos 2 unlocks 3 min after chaos 1 and can't be stopped by a vote.
 function causeChaos(room, playerId) {
+  if (isMole(room)) return;
   const r = room.round;
   if (!r || r.phase !== 'play' || playerId !== r.spyId || r.chaosPending) return;
   const stage = chaosStage(r);
@@ -247,6 +255,7 @@ function openVote(room) {
 const votesNeeded = (room) => Math.floor(room.players.length / 2) + 1;
 const voteLocked = (r) => !!(r.voteUnlockAt && Date.now() < r.voteUnlockAt);
 function requestVote(room, playerId, on) {
+  if (isMole(room)) return mole.requestVote(room, playerId, on);
   const r = room.round;
   if (!r || r.phase !== 'play' || !room.players.some(p => p.id === playerId)) return;
   if (voteLocked(r)) return;
@@ -270,6 +279,7 @@ function cancelVote(room) {
 function advance(room) {
   const r = room.round;
   if (!r) return;
+  if (isMole(room)) return mole.advance(room);
   if (r.phase === 'reveal') {
     r.phase = 'play';
     r.chaosUnlockAt = r.chaosOn && r.chaosWait ? Date.now() + CHAOS_WAIT_MS : null;
@@ -285,6 +295,7 @@ function advance(room) {
 }
 
 function vote(room, playerId, targetId) {
+  if (isMole(room)) return;
   const r = room.round;
   if (!r || r.phase !== 'vote') return;
   if (!room.players.some(p => p.id === playerId) || !room.players.some(p => p.id === targetId) || playerId === targetId) return;
@@ -314,6 +325,7 @@ function tally(room) {
 }
 
 function spyGuess(room, playerId, location) {
+  if (isMole(room)) return;
   const r = room.round;
   if (!r || playerId !== r.spyId || !['play', 'spy_guess'].includes(r.phase)) return;
   if (r.phase === 'play' && (r.noEarlyGuess === playerId || r.decoy)) return; // chaos penalty / decoy Weasel doesn't know
@@ -334,6 +346,7 @@ function finish(room, winner, reason) {
 }
 
 function onPlayerRemoved(room, id) {
+  if (isMole(room)) return mole.onPlayerRemoved(room, id);
   const r = room.round;
   if (!r || r.game !== 'offmap' || r.phase === 'results') return;
   if (id === r.spyId) return finish(room, 'crew', 'spy_left');
@@ -346,6 +359,7 @@ function onPlayerRemoved(room, id) {
 }
 
 function publicState(room) {
+  if (isMole(room)) return mole.publicState(room);
   const r = room.round;
   const s = {
     game: 'offmap',
@@ -388,6 +402,7 @@ function publicState(room) {
 }
 
 module.exports = {
+  moleVote: (room, id, suspect, loc) => { if (isMole(room)) mole.castVote(room, id, suspect, loc); },
   init, defaultSettings, sanitizeSettings, start, advance, cancelVote, requestVote, vote, spyGuess, causeChaos,
   resendPrivate, onPlayerRemoved, publicState, cleanup, MIN_PLAYERS, TIMER_OPTIONS, _test: { fireChaos }
 };

@@ -434,6 +434,13 @@ io.on('connection', (socket) => {
     broadcastRoom(code);
   });
 
+  socket.on('om_mole_vote', ({ code, playerId, suspect, location }) => {
+    const room = rooms[code];
+    if (!room || !room.round || room.round.game !== 'offmap') return;
+    offmap.moleVote(room, playerId, suspect, location);
+    broadcastRoom(code);
+  });
+
   socket.on('om_vote', ({ code, playerId, targetId }) => {
     const room = rooms[code];
     if (!room || !room.round || room.round.game !== 'offmap') return;

@@ -55,6 +55,13 @@
           'If the Weasel gets the most votes, they get one last guess at the location to steal the win.',
           'Wrong person voted out, or a tie = Weasel wins.'
         ]],
+        ['\ud83d\udd75\ufe0f Mole mode (optional, reverse)', [
+          'The host picks how many moles (1\u20133). Only the moles get the location and a job. Everyone else just has the board. Moles don\u2019t know each other.',
+          'Ask questions as usual. No vote in the first 1:30 of each round.',
+          'At each vote, everyone still in picks who they think is a mole AND where the moles are.',
+          'The most-voted player is out, mole or not, with a big reveal. A tie means nobody goes. Keep going until no moles are left.',
+          'Scoring, everyone for themselves: +1 every time you vote for a real mole, +3 if your last location guess is right. Moles get +1 for every round they survive and +2 for the last mole standing.'
+        ]],
         ['\ud83c\udfad Decoy mode (optional)', [
           'The Weasel doesn\u2019t know they\u2019re the Weasel. They get a location and job like everyone else, but their location is a similar, wrong one (Pharmacy instead of Hospital).',
           'Everyone, the Weasel included, is hunting for the odd one out. Can\u2019t be combined with Chaos mode.',

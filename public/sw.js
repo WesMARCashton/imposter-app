@@ -1,4 +1,4 @@
-const CACHE = 'undercover-v44';
+const CACHE = 'undercover-v45';
 const ASSETS = ['/', '/style.css', '/themes.js', '/app.js', '/offmap-questions.js', '/offmap.js', '/clue.js', '/target.js', '/werewolf.js', '/calledshot.js', '/codenames.js', '/coup.js', '/liarsdice.js', '/scatter.js', '/lying.js', '/leaderboard.js', '/help.js', '/manifest.json'];
 
 self.addEventListener('install', (e) => {
