@@ -205,17 +205,17 @@
     const voted = r.votedIds.includes(ctx.me);
     const out = [el('h2', { text: `Day ${r.dayNum}: who's a Werewolf?` }), el('p', { text: 'Discuss, then vote. Most votes is out. Tie or skip = nobody.' })];
     if (!me.alive) out.push(note('You\'re dead — no vote, no talking.'));
-    if (r.muzzledName) out.push(el('div', { class: 'ww-muzzle', text: r.muzzledId === ctx.me ? '\ud83e\udea2 You used your Alpha power. You can\u2019t vote today. Talk your way out of it.' : `\ud83e\udea2 ${r.muzzledName} can\u2019t vote today.` }));
+    if (me.muzzled) out.push(el('div', { class: 'ww-muzzle', text: '\ud83e\udea2 Alpha penalty: your vote won\u2019t count today. Vote anyway so nobody notices. Only you can see this.' }));
     const grid = el('div', { class: 'vote-grid' });
     r.players.forEach(p => {
-      const canPick = me.alive && !me.muzzled && p.alive && p.id !== ctx.me;
+      const canPick = me.alive && p.alive && p.id !== ctx.me;
       grid.appendChild(el('div', {
         class: 'vote-option' + (p.alive ? '' : ' au-dead') + (W.vote === p.id ? ' selected' : ''),
         onclick: () => { if (!canPick) return; W.vote = p.id; emit('ww_vote', { target: p.id }); A.render(); }
       }, [el('span', { text: (p.alive ? '' : '💀 ') + p.name + (p.id === ctx.me ? ' (you)' : '') }), el('span', { class: 'count', text: p.alive ? (r.votedIds.includes(p.id) ? 'voted ✓' : '') : 'dead' })]));
     });
     out.push(grid);
-    if (me.alive && !me.muzzled) out.push(el('button', { class: 'secondary' + (W.vote === 'skip' ? ' on' : ''), text: W.vote === 'skip' ? 'Skipping ✓' : 'Skip vote', onclick: () => { W.vote = 'skip'; emit('ww_vote', { target: 'skip' }); A.render(); } }));
+    if (me.alive) out.push(el('button', { class: 'secondary' + (W.vote === 'skip' ? ' on' : ''), text: W.vote === 'skip' ? 'Skipping ✓' : 'Skip vote', onclick: () => { W.vote = 'skip'; emit('ww_vote', { target: 'skip' }); A.render(); } }));
     out.push(el('div', { class: 'progress-pill', text: `${r.votedIds.length}/${r.voterCount || r.aliveCount} voted${voted ? ' · you can change until everyone votes' : ''}` }));
     out.push(el('div', { class: 'spacer' }));
     if (ctx.isHost) out.push(hostBtn('Host: End voting now', 'secondary'));

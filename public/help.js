@@ -241,7 +241,7 @@
           '\ud83d\udc3a Werewolves (1\u20133): pick someone to eliminate each night. They know each other.',
           '\ud83d\udd2e Seer: each night, check one player to learn if they\u2019re a Werewolf.',
           '\ud83e\ude7a Doctor: each night, protect one player (yourself allowed, not the same person twice in a row).',
-          '\ud83d\udc3a\ud83d\udc51 Alpha Wolf (optional, 7+ players): one wolf is secretly the Alpha. Once per game, from night 2 on, the Alpha can switch the night\u2019s pick from Kill to Convert. The victim turns into a wolf instead of dying, and the village just sees a quiet night. The rest of the pack isn\u2019t told until the new wolf shows up. If the Doctor protects the target, the convert fails (still used up). Penalty: the Alpha can\u2019t vote the next day, and everyone sees who\u2019s sitting out.',
+          '\ud83d\udc3a\ud83d\udc51 Alpha Wolf (optional, 7+ players): one wolf is secretly the Alpha. Once per game, from night 2 on, the Alpha can switch the night\u2019s pick from Kill to Convert. The victim turns into a wolf instead of dying, and the village just sees a quiet night. The rest of the pack isn\u2019t told until the new wolf shows up. If the Doctor protects the target, the convert fails (still used up). Penalty: the next day the Alpha still votes like everyone else, but their vote secretly doesn\u2019t count. Only the Alpha is told.',
           '\u271d\ufe0f Priest (optional): a villager. If the wolves kill the Priest on night 1, nobody dies: the Priest becomes a wolf and one random wolf becomes a villager. The village just sees a quiet night. After night 1, the Priest is an ordinary villager.',
           '\ud83e\uddd1\u200d\ud83c\udf3e Villagers: no power \u2014 just your wits.'
         ]],
