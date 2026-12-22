@@ -890,3 +890,4 @@ body[data-theme] .sc-writing .sc-head { background: rgb(22, 25, 30); border-radi
 .om-mole-left { font-weight: 700; color: var(--amber); white-space: nowrap; }
 .om-loc.picked { border-color: var(--amber); background: var(--amber-dim); color: var(--amber); font-weight: 700; }
 .om-mole-big { font-size: 110px; line-height: 1; }
+.om-mole-weasel svg { width: 140px; height: 140px; }

@@ -1,9 +1,10 @@
-// The Weasel — Mole mode (reverse): a few hidden moles know the location, everyone else only sees the board.
-// Each round everyone still in votes for (a) who's a mole and (b) where they think the moles are.
-// The most-voted player is eliminated (mole or not) and revealed. Game ends when no moles are left.
+// The Weasel — Weasel Pack mode (internally "mole"): 1-3 Weasels who know they're Weasels.
+// The crew share the real location; the Weasels all share one different, similar location (same category).
+// Each vote, everyone still in picks (a) who's a Weasel and (b) what the Weasels' location is.
+// The most-voted player is eliminated (Weasel or not) and revealed. Game ends when no Weasels are left.
 // Scoring, everyone for themselves:
-//   non-moles: +1 per round they voted for an actual mole, +3 if their last location guess is right
-//   moles: +1 per vote round survived, +2 for the last mole standing
+//   crew: +1 per round they voted for an actual Weasel, +3 if their last guess at the Weasels' location is right
+//   Weasels: +1 per vote round survived, +2 for the last Weasel standing
 const { shuffle } = require('../util');
 const { LOCATIONS } = require('../offmap-content');
 
@@ -26,15 +27,22 @@ function start(room, s, firstAskerId) {
   const pool = LOCATIONS.filter(l => l.name !== room.lastOffmapLocation);
   const loc = pool[Math.floor(Math.random() * pool.length)];
   room.lastOffmapLocation = loc.name;
-  const others = shuffle(LOCATIONS.filter(l => l !== loc)).slice(0, BOARD_SIZE - 1);
-  const board = shuffle([loc, ...others]).map(l => l.name).sort((a, b) => a.localeCompare(b));
-  const deck = shuffle(loc.jobs);
-  const jobs = Object.fromEntries(moles.map((id, i) => [id, deck[i % deck.length]]));
+  // The Weasels' location: similar (same category) but different
+  const same = LOCATIONS.filter(l => l.cat === loc.cat && l !== loc);
+  const from = same.length ? same : LOCATIONS.filter(l => l !== loc);
+  const wloc = from[Math.floor(Math.random() * from.length)];
+  const others = shuffle(LOCATIONS.filter(l => l !== loc && l !== wloc)).slice(0, BOARD_SIZE - 2);
+  const board = shuffle([loc, wloc, ...others]).map(l => l.name).sort((a, b) => a.localeCompare(b));
+  const crewDeck = shuffle(loc.jobs), wDeck = shuffle(wloc.jobs);
+  const jobs = {};
+  let ci = 0, wi = 0;
+  ids.forEach(id => { jobs[id] = moles.includes(id) ? wDeck[wi++ % wDeck.length] : crewDeck[ci++ % crewDeck.length]; });
   room.round = {
     game: 'offmap',
     mode: 'mole',
     phase: 'reveal',
-    location: loc.name,
+    location: loc.name,        // crew's location
+    weaselLocation: wloc.name, // what everyone is trying to guess
     board,
     moles,
     jobs,
@@ -63,7 +71,7 @@ function sendRole(room, id) {
   const mole = r.moles.includes(id);
   io.to(sid).emit('your_role', {
     game: 'offmap', mode: 'mole', mole, spy: false,
-    location: mole ? r.location : null, job: mole ? r.jobs[id] : null,
+    location: mole ? r.weaselLocation : r.location, job: r.jobs[id],
     alive: r.alive.includes(id), moleCount: r.moles.length
   });
 }
@@ -139,7 +147,7 @@ function resolve(room) {
 
 function finish(room, reason) {
   const r = room.round;
-  Object.keys(r.lastGuess).forEach(id => { if (r.lastGuess[id] === r.location) r.points[id] += PTS.rightLocation; });
+  Object.keys(r.lastGuess).forEach(id => { if (r.lastGuess[id] === r.weaselLocation) r.points[id] += PTS.rightLocation; });
   r.result = { reason };
   r.phase = 'results';
 }
@@ -194,7 +202,7 @@ function publicState(room) {
   };
   if (r.phase === 'mole_reveal' || r.phase === 'results') { out.last = r.last ? { ...r.last, name: r.names[r.last.id] } : null; out.revealAt = r.revealAt; }
   if (r.phase === 'results') {
-    out.result = { reason: r.result.reason, location: r.location, moles: r.moles.map(id => r.names[id]), scores: scores(r) };
+    out.result = { reason: r.result.reason, location: r.location, weaselLocation: r.weaselLocation, moles: r.moles.map(id => r.names[id]), scores: scores(r) };
   }
   return out;
 }
