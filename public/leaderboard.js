@@ -36,7 +36,7 @@
       if (s.moleGames) { add('Weasel Pack games', s.moleGames); add('Times in the pack', s.asMole); add('Votes on real Weasels', s.molesCaught); add('Guessed the Weasels\u2019 location', s.locationsNailed); }
     } else if (game === 'werewolf') {
       add('Times as a wolf', s.asWolf); add('Wolf wins', `${s.wolfWins} (${s.wolfWinPct}%)`); add('Village wins', `${s.villageWins}/${s.villageGames}`);
-      add('Survived to the end', `${s.survived} (${s.survivalPct}%)`); add('Seer / Doctor', `${s.asSeer} / ${s.asDoctor}`); if (s.priestTurned) add('Priest turned wolf', s.priestTurned);
+      add('Survived to the end', `${s.survived} (${s.survivalPct}%)`); add('Seer / Doctor', `${s.asSeer} / ${s.asDoctor}`); if (s.priestTurned) add('Priest turned wolf', s.priestTurned); if (s.asAlpha) add('Alpha Wolf wins', `${s.alphaWins}/${s.asAlpha}`); if (s.bittenByAlpha) add('Turned by the Alpha', s.bittenByAlpha);
     } else if (game === 'sketchy') {
       add('Times as the Fake', s.asFake); add('Fake wins', `${s.fakeWins} (${s.fakeWinPct}%)`); add('Caught', s.fakeCaught); add('Caught but guessed the word', s.fakeSteals); add('Voted for the real Fake', s.spottedFake);
     } else if (game === 'lying') {

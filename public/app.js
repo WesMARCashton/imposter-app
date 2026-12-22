@@ -588,7 +588,7 @@
       children.push(el('div', { style: 'height:12px' }));
       children.push(startBtn('Start Liar\'s Dice'));
     } else if (isHost && game === 'werewolf') {
-      const ws = room.settings.werewolf || { wolves: 0, seer: true, doctor: true, hunt: 45, priest: false };
+      const ws = room.settings.werewolf || { wolves: 0, seer: true, doctor: true, hunt: 45, priest: false, alpha: false };
       const set = (patch) => updateSettings({ werewolf: { ...ws, ...patch } });
       children.push(el('div', { class: 'settings-row' }, [el('div', {}, [el('div', { class: 'label', text: 'Werewolves' }), el('div', { class: 'sub', text: 'Auto = 1 for 5\u20136 players, 2 for 7\u20139, 3 for 10+' })])]));
       const wt = el('div', { class: 'diff-tabs' });
@@ -604,6 +604,7 @@
       children.push(el('div', { style: 'height:10px' }));
       children.push(toggle('Seer', 'Checks one player each night', 'seer'));
       children.push(toggle('Doctor', 'Protects one player each night', 'doctor'));
+      children.push(toggle('\ud83d\udc3a\ud83d\udc51 Alpha Wolf', room.players.length < 7 ? 'Needs 7+ players (off until then).' : 'Once per game (night 2+), one wolf can turn the victim into a wolf instead. Then the Alpha can\u2019t vote the next day.', 'alpha'));
       children.push(toggle('\u271d\ufe0f Priest', 'If the wolves kill the Priest on night 1, the Priest turns wolf and one wolf turns villager', 'priest'));
       children.push(el('div', { class: 'settings-row' }, [el('div', {}, [el('div', { class: 'label', text: 'Hunt timer' }), el('div', { class: 'sub', text: 'Night ends when time runs out. Wolves still split = the hunt fails.' })])]));
       const ht = el('div', { class: 'diff-tabs' });

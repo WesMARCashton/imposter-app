@@ -53,13 +53,13 @@
   };
 
   // Priest swap: the converted players get a buzz and a flash
-  socket.on('ww_converted', ({ role }) => {
+  socket.on('ww_converted', ({ role, by }) => {
     try { if (navigator.vibrate) navigator.vibrate([300, 100, 300, 100, 600]); } catch (e) { /* ignore */ }
     const wolf = role === 'wolf';
     const f = el('div', { class: 'om-flash ww-convert-flash' + (wolf ? ' wolf' : '') }, [
       el('div', { class: 'om-chaos-swirl', text: wolf ? '\ud83d\udc3a' : '\u271d\ufe0f' }),
       el('div', { class: 'om-flash-text', text: wolf ? 'YOU\u2019RE A WOLF NOW' : 'YOU\u2019RE A VILLAGER NOW' }),
-      el('div', { class: 'om-chaos-sub', text: wolf ? 'You were the Priest. The pack bit you, and you turned. Hunt with them now.' : 'You bit the Priest. It cured you. You\u2019re on the village\u2019s side now.' })
+      el('div', { class: 'om-chaos-sub', text: by === 'alpha' ? 'The Alpha bit you. You\u2019re one of the pack now. Hunt with them.' : wolf ? 'You were the Priest. The pack bit you, and you turned. Hunt with them now.' : 'You bit the Priest. It cured you. You\u2019re on the village\u2019s side now.' })
     ]);
     document.body.appendChild(f);
     setTimeout(() => f.remove(), 4500);
@@ -67,7 +67,7 @@
 
   socket.on('ww_you', (me) => {
     W.me = me;
-    A.state.myRole = { game: 'werewolf', role: me.role, roleName: me.roleName, wolves: me.wolves, seerResults: me.seerResults || [] };
+    A.state.myRole = { game: 'werewolf', role: me.role, roleName: me.roleName, wolves: me.wolves, seerResults: me.seerResults || [], isAlpha: me.isAlpha };
     if (A.state.view === 'werewolf') A.render();
   });
 
@@ -79,7 +79,7 @@
     card.appendChild(el('div', { class: 'content blank' }, [el('div', { class: 'role-word', text: '?' })]));
     card.appendChild(el('div', { class: 'content secret' }, [
       el('div', { class: 'ww-icon', text: ICONS[role.role] || '?' }),
-      el('div', { class: 'role-label' + (role.role === 'wolf' ? ' weasel' : ' crew'), text: 'YOU ARE THE ' + String(role.roleName || '').toUpperCase() }),
+      el('div', { class: 'role-label' + (role.role === 'wolf' ? ' weasel' : ' crew'), text: role.isAlpha && role.role === 'wolf' ? 'YOU ARE THE ALPHA WOLF \ud83d\udc51' : 'YOU ARE THE ' + String(role.roleName || '').toUpperCase() }),
       el('div', { class: 'category-tag', text: DESC[role.role] || '' }),
       el('div', { class: 'category-tag', text: role.role === 'wolf' && role.wolves && role.wolves.length ? 'Your pack: ' + role.wolves.join(', ') : ' ' })
       // Seer: every check stays on the card, so a result is never lost if the night ends right after
@@ -135,7 +135,17 @@
         villager: 'Who do you suspect? (Keeps everyone tapping. Top suspect is announced at dawn.)',
         priest: 'Who do you suspect? (Keeps everyone tapping. Top suspect is announced at dawn.)'
       };
-      out.push(el('h2', { text: prompts[me.role] }));
+      if (me.canConvert) {
+        out.push(el('div', { class: 'ww-alpha' + (me.convertOn ? ' on' : '') }, [
+          el('div', { class: 'ww-alpha-title', text: '\ud83d\udc51 Alpha power (once per game)' }),
+          el('div', { class: 'diff-tabs' }, [
+            el('button', { class: me.convertOn ? '' : 'active', text: '\ud83e\ude78 Kill', onclick: () => emit('ww_alpha', { on: false }) }),
+            el('button', { class: me.convertOn ? 'active' : '', text: '\ud83d\udc3a Convert', onclick: () => emit('ww_alpha', { on: true }) })
+          ]),
+          el('div', { class: 'ww-alpha-sub', text: me.convertOn ? 'Tonight\u2019s target turns into a wolf instead of dying. Your pack isn\u2019t told. Cost: you can\u2019t vote tomorrow.' : 'Your pack only sees a normal kill. Switch to Convert to grow the pack.' })
+        ]));
+      }
+      out.push(el('h2', { text: me.convertOn ? 'Who do you convert tonight?' : prompts[me.role] }));
       if (me.role === 'wolf' && me.packSize > 1) {
         const picked = me.wolfVotes.filter(v => v.target);
         let status, cls;
@@ -195,17 +205,18 @@
     const voted = r.votedIds.includes(ctx.me);
     const out = [el('h2', { text: `Day ${r.dayNum}: who's a Werewolf?` }), el('p', { text: 'Discuss, then vote. Most votes is out. Tie or skip = nobody.' })];
     if (!me.alive) out.push(note('You\'re dead — no vote, no talking.'));
+    if (r.muzzledName) out.push(el('div', { class: 'ww-muzzle', text: r.muzzledId === ctx.me ? '\ud83e\udea2 You used your Alpha power. You can\u2019t vote today. Talk your way out of it.' : `\ud83e\udea2 ${r.muzzledName} can\u2019t vote today.` }));
     const grid = el('div', { class: 'vote-grid' });
     r.players.forEach(p => {
-      const canPick = me.alive && p.alive && p.id !== ctx.me;
+      const canPick = me.alive && !me.muzzled && p.alive && p.id !== ctx.me;
       grid.appendChild(el('div', {
         class: 'vote-option' + (p.alive ? '' : ' au-dead') + (W.vote === p.id ? ' selected' : ''),
         onclick: () => { if (!canPick) return; W.vote = p.id; emit('ww_vote', { target: p.id }); A.render(); }
       }, [el('span', { text: (p.alive ? '' : '💀 ') + p.name + (p.id === ctx.me ? ' (you)' : '') }), el('span', { class: 'count', text: p.alive ? (r.votedIds.includes(p.id) ? 'voted ✓' : '') : 'dead' })]));
     });
     out.push(grid);
-    if (me.alive) out.push(el('button', { class: 'secondary' + (W.vote === 'skip' ? ' on' : ''), text: W.vote === 'skip' ? 'Skipping ✓' : 'Skip vote', onclick: () => { W.vote = 'skip'; emit('ww_vote', { target: 'skip' }); A.render(); } }));
-    out.push(el('div', { class: 'progress-pill', text: `${r.votedIds.length}/${r.aliveCount} voted${voted ? ' · you can change until everyone votes' : ''}` }));
+    if (me.alive && !me.muzzled) out.push(el('button', { class: 'secondary' + (W.vote === 'skip' ? ' on' : ''), text: W.vote === 'skip' ? 'Skipping ✓' : 'Skip vote', onclick: () => { W.vote = 'skip'; emit('ww_vote', { target: 'skip' }); A.render(); } }));
+    out.push(el('div', { class: 'progress-pill', text: `${r.votedIds.length}/${r.voterCount || r.aliveCount} voted${voted ? ' · you can change until everyone votes' : ''}` }));
     out.push(el('div', { class: 'spacer' }));
     if (ctx.isHost) out.push(hostBtn('Host: End voting now', 'secondary'));
     return out;
@@ -234,6 +245,8 @@
     ])];
     if (r.dawn && r.dawn.victimName) out.push(note(`Last night: ${r.dawn.victimName} was killed.`));
     if (r.lynch && r.lynch.id) out.push(note(`Voted out: ${r.lynch.name}.`));
+    const al = r.result.alpha;
+    if (al) out.push(el('div', { class: 'om-chaos-note', text: `\ud83d\udc51 The Alpha was ${al.name}. ` + (!al.used ? 'They never used their power.' : al.saved ? `They tried to convert ${al.convertedName}, but the Doctor saved them.` : `They turned ${al.convertedName} (${al.from}) into a wolf.`) }));
     if (r.result.priestSwap) out.push(el('div', { class: 'om-chaos-note', text: `\u271d\ufe0f Night 1 twist: the wolves bit ${r.result.priestSwap.priest}, the Priest. ${r.result.priestSwap.priest} turned into a wolf and ${r.result.priestSwap.wolf} was cured.` }));
     const list = el('div', { class: 'role-reveal-list' });
     r.players.forEach(p => list.appendChild(el('div', { class: 'role-reveal-row' }, [
