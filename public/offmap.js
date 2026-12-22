@@ -171,12 +171,12 @@
       svgBox(WEASEL_SVG, 'role-logo'),
       el('div', { class: 'role-label weasel', text: 'YOU\u2019RE A WEASEL' }),
       el('div', { class: 'role-word', text: role.location }),
-      el('div', { class: 'category-tag', text: `Your job: ${role.job}. Everyone else is somewhere similar but different. Bluff.${role.moleCount > 1 ? ' The other Weasel' + (role.moleCount > 2 ? 's are' : ' is') + ' here too.' : ''}` })
+      el('div', { class: 'category-tag', text: `Your job: ${role.job}. Everyone else is somewhere similar but different. Bluff.${role.hidden ? ' Other Weasels might be here too.' : role.moleCount > 1 ? ' The other Weasel' + (role.moleCount > 2 ? 's are' : ' is') + ' here too.' : ''}` })
     ] : [
       svgBox(PIN_SVG, 'role-logo'),
       el('div', { class: 'role-label om', text: 'LOCATION' }),
       el('div', { class: 'role-word', text: role.location }),
-      el('div', { class: 'category-tag', text: `Your job: ${role.job}. ${role.moleCount > 1 ? role.moleCount + ' Weasels are' : 'A Weasel is'} somewhere similar. Find them.` })
+      el('div', { class: 'category-tag', text: `Your job: ${role.job}. ${role.hidden ? 'Some Weasels (nobody knows how many) are' : role.moleCount > 1 ? role.moleCount + ' Weasels are' : 'A Weasel is'} somewhere similar. Find them.` })
     ]));
     holdToPeek(card, hint);
     return card;
@@ -184,7 +184,12 @@
 
   const MOLE = {};
   const M = { suspect: null, loc: null, key: '', animated: null };
-  const molesLeftOf = (r) => r.moleCount - r.history.filter(h => h.mole).length;
+  const molesLeftOf = (r) => r.molesLeftNow;
+  const leftLabel = (r) => r.hidden ? '\ud83d\udc3e ? Weasels left' : `\ud83d\udc3e ${r.molesLeftNow} Weasel${r.molesLeftNow === 1 ? '' : 's'} left`;
+  setInterval(() => {
+    const n = document.getElementById('om-cb-timer'); const rr = A.state.room && A.state.room.round;
+    if (n && rr && rr.cb) n.textContent = '\u23f3 ' + Math.max(0, Math.ceil((rr.cb.endsAt - (Date.now() + O.skew)) / 1000)) + 's';
+  }, 250);
   function moleChips(r, ctx) {
     return el('div', { class: 'lc-players' }, r.players.map(p => el('div', { class: 'lc-chip' + (p.alive ? '' : ' out') + (p.voted ? ' voted' : '') + (p.id === ctx.me ? ' me' : '') }, [
       el('span', { text: (p.alive ? '' : '\u2716 ') + p.name + (p.id === ctx.me ? ' (you)' : '') }), p.voted ? el('span', { class: 'lc-tick', text: '\u2713' }) : null
@@ -196,7 +201,8 @@
     if (!A.state.myRole || A.state.myRole.mode !== 'mole') return [note('Dealing\u2026')];
     return [el('div', { class: 'card-reveal' }, [
       A.buildPeekCard(),
-      el('p', { text: `\ud83d\udc3e Weasel Pack: ${r.moleCount} Weasel${r.moleCount > 1 ? 's are' : ' is'} at a similar but different location. Catch them, and figure out where they are.` }),
+      el('p', { text: r.hidden ? '\ud83d\udc3e Weasel Pack, hidden count: nobody knows how many Weasels there are. After each elimination, you decide together whether to keep hunting or end it.' : `\ud83d\udc3e Weasel Pack: ${r.moleCount} Weasel${r.moleCount > 1 ? 's are' : ' is'} at a similar but different location. Catch them, and figure out where they are.` }),
+      r.comebackOn ? note('\u23ea Comeback is on: voted out? You get 10 seconds to guess the other side\u2019s location to get back in.') : null,
       ctx.isHost ? hostBtn('Start Questions') : note('Waiting for the host to start.')
     ])];
   };
@@ -205,7 +211,7 @@
     const out = [];
     out.push(el('div', { class: 'om-mole-head' }, [
       el('h2', { text: r.roundNum === 1 ? `${r.firstAskerName}${r.firstAskerId === ctx.me ? ' (you)' : ''} asks first.` : `Round ${r.roundNum}` }),
-      el('div', { class: 'om-mole-left', text: `\ud83d\udc3e ${molesLeftOf(r)} Weasel${molesLeftOf(r) === 1 ? '' : 's'} left` })
+      el('div', { class: 'om-mole-left', text: leftLabel(r) })
     ]));
     if (iAmIn(r, ctx)) out.push(questionCard());
     if (r.tieNote) out.push(el('div', { class: 'om-chaos-note', text: '\ud83e\udd1d Tie vote. Nobody\u2019s out. Keep asking and vote again.' }));
@@ -263,6 +269,17 @@
 
   MOLE.mole_reveal = (room, r, ctx) => {
     const L = r.last;
+    if (L && L.back) return [
+      el('div', { class: 'lc-stage om-mole-stage plain' }, [
+        el('div', { class: 'lc-stage-title', text: `${L.name} guessed right\u2026` }),
+        el('div', { class: 'lc-ball om-mole-big', text: '\u23ea' }),
+        el('div', { class: 'lc-verdict', text: 'THEY\u2019RE BACK!' }),
+        el('div', { class: 'lc-verdict-sub', text: L.id === ctx.me ? 'New secret card. Peek at it now: you might have switched sides.' : 'Nobody knows what they were, or what they are now.' })
+      ]),
+      r.gameOver ? note('\ud83d\udc3e The Weasels are now half the table. Weasels win!') : null,
+      el('div', { class: 'spacer' }),
+      ctx.isHost ? hostBtn(r.gameOver ? 'See the scores' : 'Next round') : note('Waiting for the host.')
+    ];
     const elapsed = Math.max(0, Date.now() + O.skew - r.revealAt);
     const animate = elapsed < 3000;
     if (M.animated !== r.revealAt) { M.animated = r.revealAt; if (animate) setTimeout(() => { try { navigator.vibrate && navigator.vibrate(L.mole ? [300, 100, 300, 100, 500] : [80, 60, 80]); } catch (e) { /* ignore */ } }, Math.max(0, 1500 - elapsed)); }
@@ -277,20 +294,58 @@
     return [
       stage,
       L.tally ? note('Votes: ' + L.tally.map(t => `${t.name} ${t.n}`).join(' \u00b7 ')) : null,
-      note(!left ? 'That was the last Weasel!' : r.gameOver ? `\ud83d\udc3e The Weasel${left === 1 ? ' is' : 's are'} now half the table. The crew can\u2019t outvote them. Weasels win!` : `\ud83d\udc3e ${left} Weasel${left === 1 ? '' : 's'} still hiding.`),
+      L.missed ? note(L.missed === 'timeout' ? 'Ran out of time on the comeback.' : 'Missed the comeback guess.') : null,
+      r.gameOver ? note('\ud83d\udc3e The Weasels are now half the table. The crew can\u2019t outvote them. Weasels win!')
+        : r.hidden ? null : note(!left ? 'That was the last Weasel!' : `\ud83d\udc3e ${left} Weasel${left === 1 ? '' : 's'} still hiding.`),
       el('div', { class: 'spacer' }),
-      ctx.isHost ? hostBtn(r.gameOver ? 'See the scores' : 'Next round') : note('Waiting for the host.')
+      ...(r.hidden && !r.gameOver ? endVoteBox(r, ctx) : [ctx.isHost ? hostBtn(r.gameOver ? 'See the scores' : 'Next round') : note('Waiting for the host.')])
     ];
+  };
+
+  function endVoteBox(r, ctx) {
+    const inGame = iAmIn(r, ctx);
+    const mine = (r.endVoted || []).includes(ctx.me);
+    const emitEnd = (end) => socket.emit('om_mole_end', { code: A.state.code, playerId: A.state.playerId, end });
+    return [
+      el('h2', { text: 'Any Weasels left?' }),
+      note('One "Keep going" and the hunt goes on. If everyone still in taps "End game", it ends: crew wins only if no Weasels are left.'),
+      inGame ? el('div', { class: 'om-end-btns' }, [
+        el('button', { class: 'primary', text: '\ud83d\udd0e Keep going', onclick: () => emitEnd(false) }),
+        el('button', { class: mine ? 'danger on' : 'danger', text: mine ? '\ud83c\udfc1 You said end' : '\ud83c\udfc1 End game', onclick: () => { if (!mine) emitEnd(true); } })
+      ]) : note('You\u2019re out. The players still in decide.'),
+      note(`${r.endVoteCount}/${r.aliveCount} want to end`)
+    ];
+  };
+
+  MOLE.comeback = (room, r, ctx) => {
+    const cb = r.cb;
+    const mineCb = cb && cb.id === ctx.me;
+    const g = A.state.myRole && A.state.myRole.comebackGuess;
+    const out = [el('div', { id: 'om-cb-timer', class: 'timer om-timer om-guess-timer', text: '' })];
+    if (mineCb) {
+      out.push(el('h2', { text: 'You\u2019re voted out\u2026 unless!' }));
+      out.push(el('p', { text: g && g.target === 'crew' ? 'You\u2019re a Weasel. Tap the CREW\u2019s location to get back in. One shot.' : 'Tap where the WEASELS are to get back in. One shot.' }));
+      out.push(note('Right = you\u2019re back with a brand-new secret card (could be Weasel, could be crew). Wrong = you\u2019re out.'));
+      const grid = el('div', { class: 'om-grid guessing' });
+      r.locations.forEach(name => grid.appendChild(el('button', { class: 'om-loc' + (O.crossed.has(name) ? ' crossed' : ''), text: name, onclick: () => socket.emit('om_mole_cb', { code: A.state.code, playerId: A.state.playerId, location: name }) })));
+      out.push(grid);
+    } else {
+      out.push(el('h2', { text: `${cb ? cb.name : '?'} has 10 seconds\u2026` }));
+      out.push(note('They were voted out, but they get one guess to come back. Their role stays secret unless they miss.'));
+      if (cb && cb.tally) out.push(note('Votes: ' + cb.tally.map(t => `${t.name} ${t.n}`).join(' \u00b7 ')));
+    }
+    return out;
   };
 
   MOLE.results = (room, r, ctx) => {
     const res = r.result;
     return [
       el('div', { class: 'result-banner civ' }, [
-        el('h2', { text: res.reason === 'moles_took_over' ? '\ud83d\udc3e The Weasels took over' : '\ud83d\udd0e All Weasels caught' }),
+        el('h2', { text: { moles_took_over: '\ud83d\udc3e The Weasels took over', moles_survived: '\ud83d\udc3e Ended too early. Weasels survived!', crew_called_it: '\ud83d\udd0e Called it. No Weasels left!' }[res.reason] || '\ud83d\udd0e All Weasels caught' }),
         el('p', { style: 'margin-bottom:0', text: `Crew: ${res.location}. Weasels: ${res.weaselLocation}.` })
       ]),
-      note('Weasels: ' + res.moles.join(', ')),
+      note('Weasels at the end: ' + (res.moles.join(', ') || 'none') + ` (${res.moles.length})`),
+      r.comebacks && r.comebacks.length ? note('\u23ea Comebacks: ' + r.comebacks.map(c => `${c.name} (${c.was === 'mole' ? 'Weasel' : 'crew'} \u2192 ${c.now === 'mole' ? 'Weasel' : 'crew'})`).join(', ')) : null,
       el('div', { class: 'sc-board' }, res.scores.map((p, i) => el('div', { class: 'sc-board-row' + (i === 0 ? ' lead' : '') }, [
         el('span', { class: 'sc-rank', text: (i + 1) + '.' }),
         el('span', { class: 'sc-bname', text: p.name + (p.mole ? ' \ud83d\udc3e' : '') }),

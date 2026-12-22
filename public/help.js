@@ -60,6 +60,8 @@
           'Everyone gets question cards. Ask as usual. No vote in the first 1:30 of each round.',
           'At each vote, everyone still in picks who they think is a Weasel AND what the Weasels\u2019 location is.',
           'The most-voted player is out, Weasel or not, with a big reveal. A tie means nobody goes. Keep going until every Weasel is caught (crew wins) or the Weasels make up half the players left (Weasels win, e.g. 1 Weasel vs 1 crew).',
+          '\u23ea Comeback (optional): when you\u2019re voted out, your role stays secret and you get 10 seconds to guess. A Weasel guesses the crew\u2019s location; crew guess the Weasels\u2019 location. Right = you\u2019re back in (+2) with a brand-new card, 50/50 Weasel or crew. Wrong = you\u2019re out and your role is revealed.',
+          '\u2753 Hidden count (optional): the game secretly picks 1\u20133 Weasels and nobody sees how many are left. After every elimination, everyone still in taps Keep going or End game. One Keep going and the hunt continues. If everyone ends it: crew wins if no Weasels are left, otherwise the surviving Weasels win.',
           'Scoring, everyone for themselves: +1 every time you vote for a real Weasel, +3 if your last guess at the Weasels\u2019 location is right. Weasels get +1 for every round they survive and +2 for the last one standing.'
         ]],
         ['\ud83d\udd75\ufe0f Double Agent (optional, 5+ players)', [

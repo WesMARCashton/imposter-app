@@ -663,6 +663,17 @@
         el('div', {}, [el('div', { class: 'label', text: '\ud83d\udc3e Weasel Pack' }), el('div', { class: 'sub', text: '1\u20133 Weasels at a similar but different location. Catch them all.' })]), swM
       ]));
       if (om.mole) {
+        const packToggle = (key, label, sub) => {
+          const sw = el('label', { class: 'switch' });
+          const cb = el('input', { type: 'checkbox' }); cb.checked = !!om[key];
+          cb.addEventListener('change', () => updateSettings({ offmap: { ...om, [key]: cb.checked } }));
+          sw.appendChild(cb); sw.appendChild(el('span', { class: 'track' }));
+          return el('div', { class: 'settings-row' }, [el('div', {}, [el('div', { class: 'label', text: label }), el('div', { class: 'sub', text: sub })]), sw]);
+        };
+        children.push(packToggle('comeback', '\u23ea Comeback', 'Voted out? 10 seconds to guess the other side\u2019s location. Right = back in with a new 50/50 role.'));
+        children.push(packToggle('hidden', '\u2753 Hidden count', 'The game secretly picks how many Weasels. After each elimination, everyone votes to keep going or end.'));
+      }
+      if (om.mole && !om.hidden) {
         const maxM = Math.max(1, Math.min(3, Math.floor((room.players.length - 1) / 2)));
         const mc = Math.min(om.moles || 1, maxM);
         const setM = (v) => updateSettings({ offmap: { ...om, moles: Math.min(maxM, Math.max(1, v)) } });

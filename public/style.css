@@ -956,3 +956,5 @@ button.lb-row { width: 100%; text-align: left; color: var(--text); font: inherit
 .ww-alpha-title { font-weight: 800; }
 .ww-alpha-sub { font-size: 13px; opacity: .85; }
 .ww-muzzle { background: rgba(255,152,0,.18); border: 1px solid rgba(255,152,0,.5); border-radius: 10px; padding: 8px 12px; text-align: center; font-weight: 600; }
+.om-end-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.om-end-btns .on { opacity: .75; }

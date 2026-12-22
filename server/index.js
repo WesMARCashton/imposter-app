@@ -462,6 +462,18 @@ io.on('connection', (socket) => {
     offmap.agentVote(room, playerId, targetId);
     broadcastRoom(code);
   });
+  socket.on('om_mole_cb', ({ code, playerId, location }) => {
+    const room = rooms[code];
+    if (!room || !room.round || room.round.game !== 'offmap') return;
+    offmap.moleComeback(room, playerId, location);
+    broadcastRoom(code);
+  });
+  socket.on('om_mole_end', ({ code, playerId, end }) => {
+    const room = rooms[code];
+    if (!room || !room.round || room.round.game !== 'offmap') return;
+    offmap.moleEndVote(room, playerId, !!end);
+    broadcastRoom(code);
+  });
   socket.on('om_mole_vote', ({ code, playerId, suspect, location }) => {
     const room = rooms[code];
     if (!room || !room.round || room.round.game !== 'offmap') return;
