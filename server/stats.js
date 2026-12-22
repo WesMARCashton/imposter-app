@@ -1,12 +1,16 @@
 // Leaderboards: every finished game saves one row per signed-in player (guests aren't tracked).
 // Rows: game, won, role, points, extra (game-specific facts). Stats are computed from the rows on request.
 const express = require('express');
+const crypto = require('crypto');
 const auth = require('./auth');
 
 const GAME_NAMES = {
   undercover: 'Undercover', offmap: 'The Weasel', clue: 'Clue', werewolf: 'Werewolf', codenames: 'Codenames',
   coup: 'Coup', liarsdice: "Liar's Dice", scatter: 'Scattergories', lying: 'Lying C*nt', target: 'Hit the Number', calledshot: 'Called Shot'
 };
+
+// Public player id for stats links (never expose emails to other players)
+const pidOf = (email) => email ? crypto.createHash('sha256').update('shenanigans:' + String(email).toLowerCase()).digest('hex').slice(0, 16) : null;
 
 let ready = Promise.resolve();
 function init() {
@@ -246,11 +250,34 @@ function router() {
       rows.forEach(x => { (byPlayer[x.email] = byPlayer[x.email] || { name: x.display_name, rows: [] }).rows.push(x); });
       const me = await auth.userFromCookie(req.headers.cookie);
       const players = Object.entries(byPlayer).map(([email, p]) => ({
-        name: p.name, me: !!(me && me.email === email),
+        name: p.name, pid: pidOf(email), me: !!(me && me.email === email),
         stats: game === 'all' ? overallStats(p.rows) : gameStats(game, p.rows)
       })).sort((a, b) => (b.stats.wins - a.stats.wins) || (b.stats.winPct - a.stats.winPct) || (b.stats.games - a.stats.games));
       res.json({ game, period: month ? 'month' : 'all', players, games: GAME_NAMES });
     } catch (e) { console.error('[stats] leaderboard failed', e.message); res.status(500).json({ error: 'Couldn\u2019t load the leaderboard' }); }
+  });
+
+  async function personalStats(email) {
+    const rows = await loadRows('WHERE r.email = $1', [email]);
+    const per = {};
+    rows.forEach(x => { (per[x.game] = per[x.game] || []).push(x); });
+    return {
+      overall: overallStats(rows),
+      games: Object.entries(per).map(([g, l]) => ({ game: g, name: GAME_NAMES[g], stats: gameStats(g, l) })).sort((a, b) => b.stats.games - a.stats.games),
+      recent: rows.slice(-8).reverse().map(x => ({ game: GAME_NAMES[x.game], won: x.won, role: x.role, points: x.points, at: x.played_at }))
+    };
+  }
+
+  // Anyone's stats by their public id (from the leaderboard or a room's player list)
+  r.get('/api/stats/player/:pid', async (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    if (!auth.pool()) return res.status(404).json({ error: 'No stats yet' });
+    try {
+      const { rows } = await auth.pool().query('SELECT email, display_name FROM players');
+      const p = rows.find(x => pidOf(x.email) === req.params.pid);
+      if (!p) return res.status(404).json({ error: 'Player not found' });
+      res.json({ name: p.display_name, ...(await personalStats(p.email)) });
+    } catch (e) { console.error('[stats] player failed', e.message); res.status(500).json({ error: 'Couldn\u2019t load stats' }); }
   });
 
   r.get('/api/me/stats', async (req, res) => {
@@ -271,4 +298,4 @@ function router() {
   return r;
 }
 
-module.exports = { init, router, maybeRecord, outcomes, gameStats, overallStats, GAME_NAMES };
+module.exports = { init, router, maybeRecord, pidOf, outcomes, gameStats, overallStats, GAME_NAMES };

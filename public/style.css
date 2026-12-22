@@ -891,3 +891,16 @@ body[data-theme] .sc-writing .sc-head { background: rgb(22, 25, 30); border-radi
 .om-loc.picked { border-color: var(--amber); background: var(--amber-dim); color: var(--amber); font-weight: 700; }
 .om-mole-big { font-size: 110px; line-height: 1; }
 .om-mole-weasel svg { width: 140px; height: 140px; }
+
+/* ---- Stats pop-up ---- */
+.stats-overlay { align-items: flex-start; padding: 16px 10px; overflow-y: auto; }
+.stats-modal { width: 100%; max-width: 420px; background: var(--bg); border: 1px solid var(--line); border-radius: 18px; padding: 14px; margin: auto 0; }
+.stats-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.stats-head h2 { flex: 1; margin: 0; font-size: 22px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+button.lb-row { width: 100%; text-align: left; color: var(--text); font: inherit; cursor: pointer; }
+.player-row .name.has-stats { cursor: pointer; }
+/* Top bar: keep it on one line with up to 4 buttons */
+.brand > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.brand .leave-btn { white-space: nowrap; flex: none; padding: 6px 9px; }
+.brand .help-btn { min-width: 34px; padding: 6px 7px; }
+.brand { gap: 6px; }

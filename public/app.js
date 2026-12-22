@@ -222,7 +222,8 @@
     const helpBtn = el('button', { class: 'leave-btn help-btn', text: '?', 'aria-label': 'How to play', onclick: () => showHelp(currentGame()) });
     const inGame = state.room && state.room.phase !== 'lobby';
     const playersBtn = isHost && inGame ? el('button', { class: 'leave-btn help-btn', text: '\ud83d\udc65', 'aria-label': 'Players', onclick: () => showPlayers() }) : null;
-    return el('div', { class: 'brand' }, [dot, label, el('div', { class: 'brand-spacer' }), playersBtn, helpBtn, actionBtn]);
+    const statsBtn = el('button', { class: 'leave-btn help-btn', text: '\ud83c\udfc6', 'aria-label': 'Leaderboard', onclick: () => App.openLeaderboard && App.openLeaderboard() });
+    return el('div', { class: 'brand' }, [dot, label, el('div', { class: 'brand-spacer' }), playersBtn, statsBtn, helpBtn, actionBtn]);
   }
 
   function showHelp(selected) {
@@ -265,7 +266,7 @@
     const overlay = el('div', { class: 'peek-overlay players-overlay', onclick: (e) => { if (e.target === overlay) overlay.remove(); } });
     const list = el('div', { class: 'player-list' });
     room.players.forEach(p => list.appendChild(el('div', { class: 'player-row' + (p.connected ? '' : ' offline') }, [
-      el('div', { class: 'name' }, [el('span', { class: 'status-dot' }), p.name + (p.id === state.playerId ? ' (you)' : '') + (p.connected ? '' : ' \u00b7 offline')]),
+      el('div', { class: 'name' + (p.pid ? ' has-stats' : ''), onclick: () => { if (p.pid && App.openPlayerStats) App.openPlayerStats(p.pid, p.name); } }, [el('span', { class: 'status-dot' }), p.name + (p.id === state.playerId ? ' (you)' : '') + (p.connected ? '' : ' \u00b7 offline') + (p.pid ? ' \ud83d\udcca' : '')]),
       p.id === state.playerId ? el('span', { class: 'badge', text: 'HOST' }) : el('button', { class: 'kick-btn', text: 'Remove', onclick: () => kickPlayer(p) })
     ])));
     overlay.appendChild(el('div', { class: 'peek-modal players-modal' }, [
@@ -483,9 +484,9 @@
     const list = el('div', { class: 'player-list' });
     room.players.forEach(p => {
       const row = el('div', { class: 'player-row' + (p.connected ? '' : ' offline') }, [
-        el('div', { class: 'name' }, [
+        el('div', { class: 'name' + (p.pid ? ' has-stats' : ''), onclick: () => { if (p.pid && App.openPlayerStats) App.openPlayerStats(p.pid, p.name); } }, [
           el('span', { class: 'status-dot' }),
-          p.name + (p.id === state.playerId ? ' (you)' : '')
+          p.name + (p.id === state.playerId ? ' (you)' : '') + (p.pid ? ' \ud83d\udcca' : '')
         ]),
         p.id === room.hostId ? el('span', { class: 'badge', text: 'HOST' })
           : isHost ? el('button', { class: 'kick-btn', text: 'Remove', onclick: () => kickPlayer(p) }) : null
