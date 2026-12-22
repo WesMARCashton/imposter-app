@@ -65,7 +65,7 @@ function publicRoom(room) {
     hostId: room.hostId,
     phase: room.phase,
     settings: room.settings,
-    players: room.players.map(p => ({ id: p.id, name: p.name, connected: p.connected })),
+    players: room.players.map(p => ({ id: p.id, name: p.name, connected: p.connected, pid: stats.pidOf(p.email) })),
     round: moduleOf(room) ? moduleOf(room).publicState(room) : room.round ? {
       phase: room.round.phase,
       order: room.round.order,
