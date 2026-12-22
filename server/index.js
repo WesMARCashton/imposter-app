@@ -14,6 +14,7 @@ const coup = require('./games/coup');
 const liarsdice = require('./games/liarsdice');
 const scatter = require('./games/scatter');
 const lying = require('./games/lying');
+const sketchy = require('./games/sketchy');
 const auth = require('./auth');
 const stats = require('./stats');
 
@@ -31,7 +32,8 @@ coup.init(io);
 liarsdice.init(io);
 scatter.init(io, (code) => broadcastRoom(code));
 lying.init(io, (code) => broadcastRoom(code));
-const MODULES = { offmap, clue, target, werewolf, calledshot, codenames, coup, liarsdice, scatter, lying };
+sketchy.init(io, (code) => broadcastRoom(code));
+const MODULES = { offmap, clue, target, werewolf, calledshot, codenames, coup, liarsdice, scatter, lying, sketchy };
 const GAMES = ['undercover', ...Object.keys(MODULES)];
 const moduleOf = (room) => room && room.round && MODULES[room.round.game];
 
@@ -110,7 +112,7 @@ io.on('connection', (socket) => {
       code,
       hostId: playerId,
       phase: 'lobby',
-      settings: { game: 'undercover', imposterCount: 1, mrWhite: false, difficulty: 'medium', offmap: offmap.defaultSettings(), clue: clue.defaultSettings(), target: target.defaultSettings(), werewolf: werewolf.defaultSettings(), calledshot: calledshot.defaultSettings(), liarsdice: liarsdice.defaultSettings(), scatter: scatter.defaultSettings(), lying: lying.defaultSettings() },
+      settings: { game: 'undercover', imposterCount: 1, mrWhite: false, difficulty: 'medium', offmap: offmap.defaultSettings(), clue: clue.defaultSettings(), target: target.defaultSettings(), werewolf: werewolf.defaultSettings(), calledshot: calledshot.defaultSettings(), liarsdice: liarsdice.defaultSettings(), scatter: scatter.defaultSettings(), lying: lying.defaultSettings(), sketchy: sketchy.defaultSettings() },
       players: [{ id: playerId, name: name.trim().slice(0, 20), connected: true, socketId: socket.id, email: u ? u.email : null }],
       round: null
     };
@@ -183,6 +185,7 @@ io.on('connection', (socket) => {
     if (settings.liarsdice) room.settings.liarsdice = liarsdice.sanitizeSettings(settings.liarsdice);
     if (settings.scatter) room.settings.scatter = scatter.sanitizeSettings(settings.scatter);
     if (settings.lying) room.settings.lying = lying.sanitizeSettings(settings.lying);
+    if (settings.sketchy) room.settings.sketchy = sketchy.sanitizeSettings(settings.sketchy);
     const maxImposters = Math.max(1, Math.floor(room.players.length / 3));
     room.settings.imposterCount = Math.min(Math.max(1, settings.imposterCount || 1), maxImposters);
     room.settings.mrWhite = !!settings.mrWhite;
@@ -310,6 +313,24 @@ io.on('connection', (socket) => {
     if (hostOnly && room.hostId !== d.playerId) return;
     fn(room, d, room.hostId === d.playerId);
     broadcastRoom(d.code);
+  });
+  modAction('sketchy', 'sk_begin', (room) => sketchy.beginDrawing(room), true);
+  modAction('sketchy', 'sk_vote', (room, d) => sketchy.vote(room, d.playerId, d.target));
+  modAction('sketchy', 'sk_closevote', (room) => sketchy.closeVote(room), true);
+  modAction('sketchy', 'sk_guess', (room, d) => sketchy.guess(room, d.playerId, d.word));
+  modAction('sketchy', 'sk_again', (room) => sketchy.again(room), true);
+  modAction('sketchy', 'sk_end', (room, d) => sketchy.endStroke(room, d.playerId, d.pts));
+  // Live stroke points: relay to everyone else, no full room update.
+  socket.on('sk_pts', (d) => {
+    const room = d && rooms[d.code];
+    if (!room || !room.round || room.round.game !== 'sketchy') return;
+    const out = sketchy.addPoints(room, d.playerId, d.pts);
+    if (out) socket.to(d.code).emit('sk_live', out);
+  });
+  socket.on('sk_cancel', (d) => {
+    const room = d && rooms[d.code];
+    if (!room || !room.round || room.round.game !== 'sketchy') return;
+    if (sketchy.cancelStroke(room, d.playerId)) socket.to(d.code).emit('sk_live_clear', {});
   });
   modAction('lying', 'lc_openvote', (room) => lying.openVote(room), true);
   modAction('lying', 'lc_vote', (room, d) => lying.vote(room, d.playerId, d.target));

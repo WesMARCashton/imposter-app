@@ -6,7 +6,7 @@ const auth = require('./auth');
 
 const GAME_NAMES = {
   undercover: 'Undercover', offmap: 'The Weasel', clue: 'Clue', werewolf: 'Werewolf', codenames: 'Codenames',
-  coup: 'Coup', liarsdice: "Liar's Dice", scatter: 'Scattergories', lying: 'Lying C*nt', target: 'Hit the Number', calledshot: 'Called Shot'
+  coup: 'Coup', liarsdice: "Liar's Dice", scatter: 'Scattergories', lying: 'Lying C*nt', sketchy: 'Sketchy', target: 'Hit the Number', calledshot: 'Called Shot'
 };
 
 // Public player id for stats links (never expose emails to other players)
@@ -79,6 +79,13 @@ function outcomes(room) {
         const won = wolf ? res.winner === 'wolves' : res.winner === 'village';
         const sw = r.priestSwap || {};
         return { id, won, role, extra: { survived: r.alive.includes(id), converted: sw.priestId === id, cured: sw.wolfId === id } };
+      });
+    }
+    case 'sketchy': {
+      const res = r.result; if (!res) return [];
+      return ids.filter(id => r.colors[id]).map(id => {
+        const fake = id === r.fake;
+        return { id, won: fake ? res.winner === 'fake' : res.winner === 'artists', role: fake ? 'fake' : 'artist', extra: { caught: fake ? res.voted === id : undefined, guessedRight: fake ? res.reason === 'guess_right' : undefined, votedFake: !fake && (r.votes || {})[id] === r.fake } };
       });
     }
     case 'lying': {
@@ -195,6 +202,9 @@ function gameStats(game, rows) {
       asSeer: by('seer').length, asDoctor: by('doctor').length,
       priestTurned: rows.filter(x => x.extra && x.extra.converted).length
     });
+  } else if (game === 'sketchy') {
+    const fk = by('fake');
+    Object.assign(s, { asFake: fk.length, fakeWins: wins(fk), fakeWinPct: pct(wins(fk), fk.length), fakeCaught: fk.filter(x => x.extra && x.extra.caught).length, fakeSteals: fk.filter(x => x.extra && x.extra.guessedRight).length, spottedFake: rows.filter(x => x.extra && x.extra.votedFake).length });
   } else if (game === 'lying') {
     const st = by('striped');
     Object.assign(s, { asStriped: st.length, stripedWins: wins(st), stripedWinPct: pct(wins(st), st.length), survived: rows.filter(x => x.extra && x.extra.survived).length });

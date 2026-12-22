@@ -152,6 +152,29 @@
         ]]
       ]
     },
+    sketchy: {
+      name: 'Sketchy',
+      players: '4\u201310 players',
+      goal: 'Artists: catch the Fake. Fake: blend in, or guess the word if you get caught.',
+      sections: [
+        ['Setup', [
+          'Everyone sees the category. Everyone except one player also sees the secret word.',
+          'The Fake only knows the category. Tap your card to check yours.',
+          'Each player gets their own colour. The Fake never goes first.'
+        ]],
+        ['Drawing', [
+          'Take turns adding ONE continuous line to the shared picture. Lift your finger and your turn is over.',
+          'A stray tap doesn\u2019t count. You just try again.',
+          'Go around the table 1\u20133 times (host picks).',
+          'Artists: prove you know the word without making it obvious. Fake: fake it.'
+        ]],
+        ['The vote', [
+          'Everyone votes for who they think the Fake is. You can change your vote until everyone\u2019s in.',
+          'If the most votes land on an Artist, or it\u2019s a tie, the Fake wins.',
+          'If the Fake is caught, they get 15 seconds to pick the word from 8 options. Right pick = the Fake still wins.'
+        ]]
+      ]
+    },
     lying: {
       name: 'Lying C*nt',
       players: '3+ players (best with 5\u20139)',
