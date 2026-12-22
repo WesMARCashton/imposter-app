@@ -124,6 +124,17 @@
     card.appendChild(el('div', { class: 'lamp' }));
     card.appendChild(hint);
     card.appendChild(el('div', { class: 'content blank' }, [el('div', { class: 'role-word', text: '?' })]));
+    if (role.agent) {
+      card.appendChild(el('div', { class: 'content secret' }, [
+        el('div', { class: 'role-logo om-agent-logo', text: '\ud83d\udd75\ufe0f' }),
+        el('div', { class: 'role-label weasel', text: 'DOUBLE AGENT' }),
+        el('div', { class: 'category-tag', text: 'The Weasel is' }),
+        el('div', { class: 'role-word', text: role.weaselName }),
+        el('div', { class: 'category-tag', text: 'You don\u2019t know the location. Act like crew and keep the Weasel safe. You win if they win.' })
+      ]));
+      holdToPeek(card, hint);
+      return card;
+    }
     card.appendChild(el('div', { class: 'content secret' }, [
       svgBox(role.spy ? WEASEL_SVG : PIN_SVG, 'role-logo'),
       el('div', { class: 'role-label' + (role.spy ? ' weasel' : ' om'), text: role.spy ? 'YOU ARE THE WEASEL' : 'LOCATION' }),
@@ -340,6 +351,14 @@
     return grid;
   }
 
+  // Double Agent: buzz when chaos hands the Weasel role to someone new
+  let lastWeasel = null;
+  socket.on('your_role', (role) => {
+    if (!role || role.game !== 'offmap') return;
+    if (role.agent && lastWeasel && role.weaselId !== lastWeasel) { try { navigator.vibrate && navigator.vibrate([150, 80, 150, 80, 150]); } catch (e) { /* ignore */ } }
+    lastWeasel = role.agent ? role.weaselId : null;
+  });
+
   const PHASES = {};
 
   PHASES.reveal = (room, r, ctx) => {
@@ -358,6 +377,7 @@
     if (timer) out.push(el('div', { class: 'timer om-timer', id: 'om-timer', text: timer }));
     out.push(el('h2', { text: `${r.firstAskerName}${r.firstAskerId === ctx.me ? ' (you)' : ''} asks first.` }));
     if (r.chaosFired) out.push(el('div', { class: 'om-chaos-note', text: (r.chaosCount > 1 ? '\ud83c\udf00\ud83c\udf00 Chaos struck twice this round.' : '\ud83c\udf00 Chaos was used this round.') + ' Everything was re-dealt. Peek at your card again.' }));
+    if (r.agentOn) out.push(el('div', { class: 'om-agent-note', text: A.state.myRole && A.state.myRole.agent ? `\ud83d\udd75\ufe0f You\u2019re the Double Agent. Protect ${A.state.myRole.weaselName}.` : '\ud83d\udd75\ufe0f A Double Agent is covering for the Weasel.' }));
     out.push(el('p', { text: 'Ask one player a question about the location. Whoever answers asks next. Too vague and you look like the Weasel; too specific and the Weasel figures it out.' }));
     if (isSpy && O.guessMode) {
       out.push(el('div', { class: 'om-guess-banner', text: 'Tap the location you think it is. One shot.' }));
@@ -465,14 +485,47 @@
     guess_timeout: 'Weasel caught, and they ran out of time to guess.'
   };
 
+  PHASES.agent_vote = (room, r, ctx) => {
+    const pre = r.pre;
+    const reason = typeof REASONS[pre.reason] === 'function' ? REASONS[pre.reason](pre) : REASONS[pre.reason];
+    const voted = (r.agentVotedIds || []).includes(ctx.me);
+    const iAmAgent = A.state.myRole && A.state.myRole.agent;
+    const grid = el('div', { class: 'vote-grid' });
+    room.players.filter(p => p.id !== ctx.me && p.id !== pre.spyId).forEach(p => {
+      grid.appendChild(el('div', {
+        class: 'vote-option' + (O.agentVote === p.id ? ' selected' : ''),
+        onclick: () => { O.agentVote = p.id; socket.emit('om_agent_vote', { code: A.state.code, playerId: A.state.playerId, targetId: p.id }); A.render(); }
+      }, [el('span', { text: p.name }), O.agentVote === p.id ? el('span', { class: 'count', text: 'Your vote' }) : null]));
+    });
+    return [
+      el('div', { class: 'result-banner ' + (pre.winner === 'spy' ? 'imp' : 'civ') }, [
+        el('h2', { text: pre.winner === 'spy' ? 'The Weasel wins' : 'Crew wins' }),
+        el('p', { style: 'margin-bottom:0', text: reason + ` The Weasel was ${pre.spyName}. Location: ${pre.location}.` })
+      ]),
+      el('h2', { text: '\ud83d\udd75\ufe0f Bonus: who was the Double Agent?' }),
+      el('p', { text: iAmAgent ? 'Blend in one last time. Vote for someone else. Slip away for +2.' : 'Who was covering for the Weasel? Name them for +1. A tie means they slip away.' }),
+      grid,
+      el('div', { class: 'progress-pill', text: `${(r.agentVotedIds || []).length}/${room.players.length} voted` + (voted ? ' \u00b7 you can change yours' : '') }),
+      el('div', { class: 'spacer' }),
+      ctx.isHost ? hostBtn('Host: Reveal now', 'secondary') : null
+    ];
+  };
+
   PHASES.results = (room, r, ctx) => {
     const res = r.result;
+    const ag = res.agent;
+    const agentBox = ag ? el('div', { class: 'om-agent-result ' + (ag.caught ? 'caught' : 'free') }, [
+      el('div', { class: 'label-sm', text: '\ud83d\udd75\ufe0f The Double Agent' }),
+      el('div', { class: 'om-answer-loc', text: ag.name + (ag.id === ctx.me ? ' (you)' : '') }),
+      el('div', { text: ag.left ? 'They left before the reveal.' : ag.skipped ? '' : ag.caught ? 'Caught! +1 to: ' + (ag.spottedNames.join(', ') || 'nobody') : 'Slipped away. +2 for the Double Agent.' + (ag.spottedNames.length ? ' (Spotted by ' + ag.spottedNames.join(', ') + ')' : '') }),
+      ag.counts && Object.keys(ag.counts).length ? el('div', { class: 'muted', text: 'Votes: ' + Object.entries(ag.counts).sort((a, b) => b[1] - a[1]).map(([id, n]) => (res.roles.find(x => x.id === id) || {}).name + ' ' + n).join(' \u00b7 ') }) : null
+    ]) : null;
     const reason = typeof REASONS[res.reason] === 'function' ? REASONS[res.reason](res) : REASONS[res.reason];
     const spyWon = res.winner === 'spy';
     const list = el('div', { class: 'role-reveal-list' });
     res.roles.forEach(p => list.appendChild(el('div', { class: 'role-reveal-row' }, [
       el('span', { text: p.name + (p.votes ? ` \xb7 ${p.votes} vote${p.votes === 1 ? '' : 's'}` : '') }),
-      el('span', { class: 'tag ' + (p.id === res.spyId ? 'imposter' : 'civilian'), text: p.job })
+      el('span', { class: 'tag ' + (p.id === res.spyId || (res.agent && p.id === res.agent.id) ? 'imposter' : 'civilian'), text: p.job })
     ])));
     return [
       el('div', { class: 'result-banner ' + (spyWon ? 'imp' : 'civ') }, [
@@ -487,6 +540,7 @@
         el('div', { class: 'om-answer-loc', text: res.location }),
         el('div', { class: 'muted', text: `The Weasel: ${res.spyName}${res.spyId === ctx.me ? ' (you)' : ''}` })
       ]),
+      agentBox,
       list,
       el('div', { class: 'spacer' }),
       ctx.isHost
@@ -512,6 +566,7 @@
       if ((r.phase === 'vote' || r.phase === 'mole_vote') && O.key === 'play') voteAlert();
       if (r.phase === 'reveal') { O.crossed = new Set(); O.chaosAt = null; }
       if (r.phase === 'vote') O.vote = null;
+      if (r.phase === 'agent_vote' || r.phase === 'reveal') O.agentVote = null;
       O.requestedVote = false;
       O.guessMode = false;
       O.key = r.phase;

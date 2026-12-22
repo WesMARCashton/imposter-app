@@ -32,6 +32,7 @@
     if (game === 'offmap') {
       add('Times as the Weasel', s.asWeasel); add('Weasel wins', `${s.weaselWins} (${s.weaselWinPct}%)`); add('Caught', s.caught); add('Stole the win with a guess', s.steals);
       add('Crew wins', `${s.crewWins}/${s.crewGames}`); add('Voted for the right Weasel', `${s.correctVotes}/${s.votesCast} (${s.detectivePct}%)`);
+      if (s.asAgent !== undefined) { add('Times as Double Agent', s.asAgent); add('Double Agent wins', s.agentWins); add('Double Agent caught', s.agentCaught); add('Spotted the Double Agent', s.spottedAgent); }
       if (s.moleGames) { add('Weasel Pack games', s.moleGames); add('Times in the pack', s.asMole); add('Votes on real Weasels', s.molesCaught); add('Guessed the Weasels\u2019 location', s.locationsNailed); }
     } else if (game === 'werewolf') {
       add('Times as a wolf', s.asWolf); add('Wolf wins', `${s.wolfWins} (${s.wolfWinPct}%)`); add('Village wins', `${s.villageWins}/${s.villageGames}`);

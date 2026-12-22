@@ -61,14 +61,19 @@ function outcomes(room) {
       }
       return ids.map(id => {
         const weasel = id === r.spyId;
-        const won = weasel ? res.winner === 'spy' : res.winner === 'crew';
+        const agent = id === r.agentId;
+        const ar = r.agentResult || {};
+        const won = (weasel || agent) ? res.winner === 'spy' : res.winner === 'crew';
         const extra = {
           votedRight: !weasel && r.votes && r.votes[id] ? r.votes[id] === r.spyId : null,
           caught: weasel ? r.accusedId === r.spyId : null,
           stole: weasel ? ['spy_called_it', 'caught_but_guessed'].includes(res.reason) : null,
-          decoy: !!r.decoy, chaos: r.chaosCount || 0
+          decoy: !!r.decoy, chaos: r.chaosCount || 0,
+          agentGame: !!r.agentId,
+          agentCaught: agent ? !!ar.caught : undefined,
+          spottedAgent: r.agentId && !weasel && !agent ? (ar.spotted || []).includes(id) : undefined
         };
-        return { id, won, role: weasel ? 'weasel' : 'crew', extra };
+        return { id, won, role: weasel ? 'weasel' : agent ? 'agent' : 'crew', extra };
       });
     }
     case 'werewolf': {
@@ -186,6 +191,11 @@ function gameStats(game, rows) {
       steals: we.filter(x => x.extra && x.extra.stole).length,
       correctVotes: votes.filter(x => x.extra.votedRight).length, votesCast: votes.length,
       detectivePct: pct(votes.filter(x => x.extra.votedRight).length, votes.length)
+    });
+    const ag = by('agent');
+    if (ag.length || rows.some(x => x.extra && x.extra.agentGame)) Object.assign(s, {
+      asAgent: ag.length, agentWins: wins(ag), agentCaught: ag.filter(x => x.extra && x.extra.agentCaught).length,
+      spottedAgent: rows.filter(x => x.extra && x.extra.spottedAgent).length
     });
     const mo = by('mole'), de = by('detective');
     if (mo.length || de.length) Object.assign(s, {
