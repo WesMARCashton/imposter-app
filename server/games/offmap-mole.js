@@ -77,6 +77,8 @@ function sendRole(room, id) {
 }
 
 const molesLeft = (r) => r.moles.filter(id => r.alive.includes(id));
+// Weasels take over once they're at least half the players left (1 Weasel vs 1 crew can't be outvoted)
+const weaselsWin = (r) => molesLeft(r).length > 0 && molesLeft(r).length * 2 >= r.alive.length;
 const votersNeeded = (room) => { const r = room.round; return Math.floor(r.alive.length / 2) + 1; };
 const voteLocked = (r) => !!(r.voteUnlockAt && Date.now() < r.voteUnlockAt);
 
@@ -156,7 +158,7 @@ function next(room) {
   const r = room.round;
   if (r.phase !== 'mole_reveal') return;
   if (!molesLeft(r).length) return finish(room, 'all_caught');
-  if (r.alive.every(id => r.moles.includes(id)) || r.alive.length < 2) return finish(room, 'moles_took_over');
+  if (weaselsWin(r) || r.alive.length < 2) return finish(room, 'moles_took_over');
   r.roundNum++;
   r.tieNote = false;
   startQuestions(room);
@@ -179,6 +181,7 @@ function onPlayerRemoved(room, id) {
   delete r.votes[id];
   r.voteRequests = r.voteRequests.filter(x => x !== id);
   if (!r.moles.length || !molesLeft(r).length) { finish(room, 'all_caught'); return; }
+  if (r.phase !== 'mole_reveal' && weaselsWin(r)) { finish(room, 'moles_took_over'); return; }
   if (r.phase === 'mole_vote' && r.alive.filter(x => connected(room, x)).every(x => r.votes[x])) resolve(room);
 }
 
@@ -198,6 +201,7 @@ function publicState(room) {
     voteUnlockAt: r.voteUnlockAt, serverNow: Date.now(),
     voteRequestCount: r.voteRequests.length, voteRequestNeeded: votersNeeded(room),
     tieNote: r.tieNote,
+    gameOver: r.phase === 'mole_reveal' && (!molesLeft(r).length || weaselsWin(r)),
     history: r.history.map(h => ({ round: h.round, name: r.names[h.id], mole: h.mole }))
   };
   if (r.phase === 'mole_reveal' || r.phase === 'results') { out.last = r.last ? { ...r.last, name: r.names[r.last.id] } : null; out.revealAt = r.revealAt; }

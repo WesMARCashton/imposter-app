@@ -59,7 +59,7 @@
           'The host picks how many Weasels (1\u20133). The crew all share the real location. The Weasels know they\u2019re Weasels and all share a different, similar location (Pharmacy instead of Hospital), with jobs there.',
           'Everyone gets question cards. Ask as usual. No vote in the first 1:30 of each round.',
           'At each vote, everyone still in picks who they think is a Weasel AND what the Weasels\u2019 location is.',
-          'The most-voted player is out, Weasel or not, with a big reveal. A tie means nobody goes. Keep going until no Weasels are left.',
+          'The most-voted player is out, Weasel or not, with a big reveal. A tie means nobody goes. Keep going until every Weasel is caught (crew wins) or the Weasels make up half the players left (Weasels win, e.g. 1 Weasel vs 1 crew).',
           'Scoring, everyone for themselves: +1 every time you vote for a real Weasel, +3 if your last guess at the Weasels\u2019 location is right. Weasels get +1 for every round they survive and +2 for the last one standing.'
         ]],
         ['\ud83d\udd75\ufe0f Double Agent (optional, 5+ players)', [
