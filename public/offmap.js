@@ -277,9 +277,9 @@
     return [
       stage,
       L.tally ? note('Votes: ' + L.tally.map(t => `${t.name} ${t.n}`).join(' \u00b7 ')) : null,
-      note(left ? `\ud83d\udc3e ${left} Weasel${left === 1 ? '' : 's'} still hiding.` : 'That was the last Weasel!'),
+      note(!left ? 'That was the last Weasel!' : r.gameOver ? `\ud83d\udc3e The Weasel${left === 1 ? ' is' : 's are'} now half the table. The crew can\u2019t outvote them. Weasels win!` : `\ud83d\udc3e ${left} Weasel${left === 1 ? '' : 's'} still hiding.`),
       el('div', { class: 'spacer' }),
-      ctx.isHost ? hostBtn(left ? 'Next round' : 'See the scores') : note('Waiting for the host.')
+      ctx.isHost ? hostBtn(r.gameOver ? 'See the scores' : 'Next round') : note('Waiting for the host.')
     ];
   };
 
