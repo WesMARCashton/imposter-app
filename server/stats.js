@@ -56,7 +56,7 @@ function outcomes(room) {
         const top = topIds(r.points);
         return ids.filter(id => r.points[id] !== undefined).map(id => ({
           id, won: top.includes(id), role: r.moles.includes(id) ? 'mole' : 'detective', points: r.points[id],
-          extra: { mode: 'mole', survived: r.alive.includes(id), rightVotes: r.rightVotes[id] || 0, rightLocation: r.lastGuess[id] === r.weaselLocation }
+          extra: { mode: 'mole', survived: r.alive.includes(id), rightVotes: r.rightVotes[id] || 0, rightLocation: r.lastGuess[id] === r.weaselLocation, comebacks: (r.comebacks || []).filter(c => c.id === id).length }
         }));
       }
       return ids.map(id => {

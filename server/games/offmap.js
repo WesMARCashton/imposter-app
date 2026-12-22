@@ -18,7 +18,7 @@ let broadcast = () => {};
 function init(socketIo, broadcastFn) { io = socketIo; broadcast = broadcastFn; mole.init(socketIo, broadcastFn); }
 const isMole = (room) => !!(room.round && room.round.mode === 'mole');
 // No round timer: the host calls the vote or a majority asks for one.
-function defaultSettings() { return { chaos: false, chaosDelay: 10, chaosWait: true, decoy: false, mole: false, moles: 1, agent: false }; }
+function defaultSettings() { return { chaos: false, chaosDelay: 10, chaosWait: true, decoy: false, mole: false, moles: 1, agent: false, comeback: false, hidden: false }; }
 const AGENT_MIN_PLAYERS = 5;
 function sanitizeSettings(s) {
   s = s || {};
@@ -31,7 +31,7 @@ function sanitizeSettings(s) {
   const moleMode = !!s.mole;
   const m = parseInt(s.moles, 10);
   const decoy = !!s.decoy && !moleMode;
-  return { chaos: !!s.chaos && !decoy && !moleMode, chaosDelay: d === 0 || (d >= 3 && d <= 20) ? d : 10, chaosWait: s.chaosWait !== false, decoy, mole: moleMode, moles: m >= 1 && m <= 3 ? m : 1, agent: !!s.agent && !moleMode };
+  return { chaos: !!s.chaos && !decoy && !moleMode, chaosDelay: d === 0 || (d >= 3 && d <= 20) ? d : 10, chaosWait: s.chaosWait !== false, decoy, mole: moleMode, moles: m >= 1 && m <= 3 ? m : 1, agent: !!s.agent && !moleMode, comeback: !!s.comeback && moleMode, hidden: !!s.hidden && moleMode };
 }
 // Chaos lands chaosDelay seconds after the tap (host sets 3-20s); a vote opening in that window cancels it.
 const socketOf = (room, id) => { const p = room.players.find(x => x.id === id); return p && p.socketId; };
@@ -179,7 +179,7 @@ function sendRole(room, id) {
 }
 
 function resendPrivate(room, id) { if (!room.round) return; if (isMole(room)) mole.sendRole(room, id); else sendRole(room, id); }
-function cleanup(room) { const r = room.round; if (!r || isMole(room)) return; clearTimer(r); if (r.chaosTimer) { clearTimeout(r.chaosTimer); r.chaosTimer = null; } }
+function cleanup(room) { const r = room.round; if (r && isMole(room)) return mole.cleanup(room); if (!r) return; clearTimer(r); if (r.chaosTimer) { clearTimeout(r.chaosTimer); r.chaosTimer = null; } }
 
 function clearTimer(r) { if (r.timer) { clearTimeout(r.timer); r.timer = null; } }
 
@@ -457,6 +457,8 @@ function publicState(room) {
 
 module.exports = {
   moleVote: (room, id, suspect, loc) => { if (isMole(room)) mole.castVote(room, id, suspect, loc); },
+  moleComeback: (room, id, loc) => { if (isMole(room)) mole.comebackGuess(room, id, loc); },
+  moleEndVote: (room, id, end) => { if (isMole(room)) mole.endVote(room, id, end); },
   agentVote, init, defaultSettings, sanitizeSettings, start, advance, cancelVote, requestVote, vote, spyGuess, causeChaos,
   resendPrivate, onPlayerRemoved, publicState, cleanup, MIN_PLAYERS, TIMER_OPTIONS, _test: { fireChaos }
 };
