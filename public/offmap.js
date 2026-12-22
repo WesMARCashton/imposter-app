@@ -118,6 +118,7 @@
 
   // Role card: identical layout for Weasel and crew.
   A.buildOffmapCard = function (role) {
+    if (role.mode === 'mole') return moleCard(role);
     const card = el('div', { class: 'card' });
     const hint = el('div', { class: 'hint', text: 'Press and hold to peek' });
     card.appendChild(el('div', { class: 'lamp' }));
@@ -137,6 +138,158 @@
     card.addEventListener('mouseup', endPeek);
     card.addEventListener('mouseleave', endPeek);
     return card;
+  };
+
+  // ---------- Mole mode ----------
+  function holdToPeek(card, hint) {
+    const startPeek = (e) => { e.preventDefault(); card.classList.add('peeking'); hint.textContent = 'Release to hide'; };
+    const endPeek = () => { card.classList.remove('peeking'); hint.textContent = 'Press and hold to peek'; };
+    card.addEventListener('touchstart', startPeek, { passive: false });
+    card.addEventListener('touchend', endPeek);
+    card.addEventListener('mousedown', startPeek);
+    card.addEventListener('mouseup', endPeek);
+    card.addEventListener('mouseleave', endPeek);
+  }
+  function moleCard(role) {
+    const card = el('div', { class: 'card' });
+    const hint = el('div', { class: 'hint', text: 'Press and hold to peek' });
+    card.appendChild(el('div', { class: 'lamp' }));
+    card.appendChild(hint);
+    card.appendChild(el('div', { class: 'content blank' }, [el('div', { class: 'role-word', text: '?' })]));
+    card.appendChild(el('div', { class: 'content secret' }, role.mole ? [
+      el('div', { class: 'om-mole-icon', text: '\ud83d\udd75\ufe0f' }),
+      el('div', { class: 'role-label weasel', text: 'YOU\u2019RE A MOLE' }),
+      el('div', { class: 'role-word', text: role.location }),
+      el('div', { class: 'category-tag', text: 'Your job: ' + role.job + '. Blend in. Don\u2019t get caught.' })
+    ] : [
+      el('div', { class: 'om-mole-icon', text: '\ud83d\udd0e' }),
+      el('div', { class: 'role-label om', text: 'DETECTIVE' }),
+      el('div', { class: 'role-word', text: '???' }),
+      el('div', { class: 'category-tag', text: `You don\u2019t know the location. ${role.moleCount > 1 ? role.moleCount + ' moles do' : 'One mole does'}. Find them.` })
+    ]));
+    holdToPeek(card, hint);
+    return card;
+  }
+
+  const MOLE = {};
+  const M = { suspect: null, loc: null, key: '', animated: null };
+  const molesLeftOf = (r) => r.moleCount - r.history.filter(h => h.mole).length;
+  function moleChips(r, ctx) {
+    return el('div', { class: 'lc-players' }, r.players.map(p => el('div', { class: 'lc-chip' + (p.alive ? '' : ' out') + (p.voted ? ' voted' : '') + (p.id === ctx.me ? ' me' : '') }, [
+      el('span', { text: (p.alive ? '' : '\u2716 ') + p.name + (p.id === ctx.me ? ' (you)' : '') }), p.voted ? el('span', { class: 'lc-tick', text: '\u2713' }) : null
+    ])));
+  }
+  const iAmIn = (r, ctx) => { const me = r.players.find(p => p.id === ctx.me); return !!(me && me.alive); };
+
+  MOLE.reveal = (room, r, ctx) => {
+    if (!A.state.myRole || A.state.myRole.mode !== 'mole') return [note('Dealing\u2026')];
+    return [el('div', { class: 'card-reveal' }, [
+      A.buildPeekCard(),
+      el('p', { text: `\ud83d\udd75\ufe0f Mole mode: ${r.moleCount} mole${r.moleCount > 1 ? 's' : ''} know the location. Everyone else has to work it out and catch them. Moles don\u2019t know each other.` }),
+      ctx.isHost ? hostBtn('Start Questions') : note('Waiting for the host to start.')
+    ])];
+  };
+
+  MOLE.play = (room, r, ctx) => {
+    const out = [];
+    out.push(el('div', { class: 'om-mole-head' }, [
+      el('h2', { text: r.roundNum === 1 ? `${r.firstAskerName}${r.firstAskerId === ctx.me ? ' (you)' : ''} asks first.` : `Round ${r.roundNum}` }),
+      el('div', { class: 'om-mole-left', text: `\ud83d\udd75\ufe0f ${molesLeftOf(r)} mole${molesLeftOf(r) === 1 ? '' : 's'} left` })
+    ]));
+    if (r.tieNote) out.push(el('div', { class: 'om-chaos-note', text: '\ud83e\udd1d Tie vote. Nobody\u2019s out. Keep asking and vote again.' }));
+    if (!iAmIn(r, ctx)) out.push(note('You\u2019re out. Watch, and no hints!'));
+    out.push(moleChips(r, ctx));
+    out.push(el('div', { class: 'label-sm', text: 'Possible locations (tap to cross off)' }));
+    out.push(locationGrid(r, {}));
+    const voteLeft = r.voteUnlockAt ? r.voteUnlockAt - (Date.now() + O.skew) : 0;
+    if (voteLeft > 0) {
+      const lock = el('button', { class: 'om-request-btn om-vote-lock', text: '\ud83d\udd12 Voting opens in ' + fmtMs(voteLeft) });
+      lock.dataset.label = '\ud83d\udd12 Voting opens in '; lock.disabled = true;
+      out.push(el('div', { class: 'om-request' }, [lock]));
+      return out;
+    }
+    if (iAmIn(r, ctx)) {
+      const asked = !!O.requestedVote;
+      out.push(el('div', { class: 'om-request' }, [
+        el('button', { class: 'om-request-btn' + (asked ? ' on' : ''), text: asked ? '\u2705 You asked for a vote (tap to undo)' : '\ud83d\uddf3\ufe0f Ask for a vote', onclick: () => {
+          O.requestedVote = !asked; socket.emit('om_request_vote', { code: A.state.code, playerId: A.state.playerId, on: !asked }); A.render(); } }),
+        el('div', { class: 'om-request-count', text: `${r.voteRequestCount}/${r.voteRequestNeeded} asked. Majority opens the vote.` })
+      ]));
+    }
+    if (ctx.isHost) out.push(hostBtn('Call the Vote'));
+    return out;
+  };
+
+  MOLE.mole_vote = (room, r, ctx) => {
+    const out = [el('h2', { text: 'Vote: who\u2019s a mole, and where are they?' })];
+    const voted = r.players.filter(p => p.voted).length;
+    if (!iAmIn(r, ctx)) out.push(note('You\u2019re out, so no vote.'));
+    else {
+      const mine = r.players.find(p => p.id === ctx.me);
+      out.push(el('div', { class: 'label-sm', text: '1. Who\u2019s a mole?' }));
+      const grid = el('div', { class: 'lc-vote-grid' });
+      r.players.filter(p => p.alive && p.id !== ctx.me).forEach(p => grid.appendChild(el('button', {
+        class: 'lc-vote-btn' + (M.suspect === p.id ? ' on' : ''), text: p.name, onclick: () => { M.suspect = p.id; A.render(); }
+      })));
+      out.push(grid);
+      out.push(el('div', { class: 'label-sm', text: '2. Where are they? (only counts if you\u2019re not a mole)' }));
+      const lg = el('div', { class: 'om-grid' });
+      r.locations.forEach(name => lg.appendChild(el('button', { class: 'om-loc' + (M.loc === name ? ' picked' : '') + (O.crossed.has(name) ? ' crossed' : ''), text: name, onclick: () => { M.loc = name; A.render(); } })));
+      out.push(lg);
+      const ready = M.suspect && M.loc;
+      const b = el('button', { class: 'primary', text: mine && mine.voted ? 'Update my vote' : 'Lock in my vote', onclick: () => {
+        socket.emit('om_mole_vote', { code: A.state.code, playerId: A.state.playerId, suspect: M.suspect, location: M.loc });
+      } });
+      if (!ready) b.disabled = true;
+      out.push(b);
+      if (mine && mine.voted) out.push(note('Vote in. You can change it until everyone\u2019s voted.'));
+    }
+    out.push(note(`${voted}/${r.aliveCount} voted`));
+    if (ctx.isHost) out.push(hostBtn('Close the vote now', 'ghost small'));
+    return out;
+  };
+
+  MOLE.mole_reveal = (room, r, ctx) => {
+    const L = r.last;
+    const elapsed = Math.max(0, Date.now() + O.skew - r.revealAt);
+    const animate = elapsed < 3000;
+    if (M.animated !== r.revealAt) { M.animated = r.revealAt; if (animate) setTimeout(() => { try { navigator.vibrate && navigator.vibrate(L.mole ? [300, 100, 300, 100, 500] : [80, 60, 80]); } catch (e) { /* ignore */ } }, Math.max(0, 1500 - elapsed)); }
+    const stage = el('div', { class: 'lc-stage om-mole-stage' + (animate ? ' anim' : '') + (L.mole ? ' striped' : ' plain') }, [
+      el('div', { class: 'lc-stage-title', text: `${L.name} is out\u2026` }),
+      el('div', { class: 'lc-drop' }, [el('div', { class: 'lc-ball om-mole-big', text: L.mole ? '\ud83d\udd75\ufe0f' : '\ud83e\uddd1' })]),
+      el('div', { class: 'lc-verdict', text: L.mole ? 'MOLE! \ud83c\udf89' : 'Clean. \ud83d\ude2c' }),
+      el('div', { class: 'lc-verdict-sub', text: L.mole ? 'Caught one.' : 'An innocent detective goes home.' })
+    ]);
+    if (animate) stage.style.setProperty('--off', (-elapsed) + 'ms');
+    const left = molesLeftOf(r);
+    return [
+      stage,
+      L.tally ? note('Votes: ' + L.tally.map(t => `${t.name} ${t.n}`).join(' \u00b7 ')) : null,
+      note(left ? `\ud83d\udd75\ufe0f ${left} mole${left === 1 ? '' : 's'} still hiding.` : 'That was the last mole!'),
+      el('div', { class: 'spacer' }),
+      ctx.isHost ? hostBtn(left ? 'Next round' : 'See the scores') : note('Waiting for the host.')
+    ];
+  };
+
+  MOLE.results = (room, r, ctx) => {
+    const res = r.result;
+    return [
+      el('div', { class: 'result-banner civ' }, [
+        el('h2', { text: res.reason === 'moles_took_over' ? '\ud83d\udd75\ufe0f The moles took over' : '\ud83d\udd0e All moles caught' }),
+        el('p', { style: 'margin-bottom:0', text: `The location was ${res.location}.` })
+      ]),
+      note('Moles: ' + res.moles.join(', ')),
+      el('div', { class: 'sc-board' }, res.scores.map((p, i) => el('div', { class: 'sc-board-row' + (i === 0 ? ' lead' : '') }, [
+        el('span', { class: 'sc-rank', text: (i + 1) + '.' }),
+        el('span', { class: 'sc-bname', text: p.name + (p.mole ? ' \ud83d\udd75\ufe0f' : '') }),
+        el('span', { class: 'sc-bround', text: p.mole ? 'mole' : `${p.right} right vote${p.right === 1 ? '' : 's'}${p.guess ? ' \u00b7 ' + (p.guess === res.location ? '\u2705 ' : '\u274c ') + p.guess : ''}` }),
+        el('span', { class: 'sc-btotal', text: p.pts })
+      ]))),
+      el('div', { class: 'lc-history' }, r.history.map(h => el('div', { class: 'lc-hrow' }, [el('span', { text: 'Round ' + h.round }), el('span', { text: h.name }), el('span', { text: h.mole ? 'mole' : 'clean' })]))),
+      note('Scoring: +1 per vote on a real mole, +3 for the right final location. Moles: +1 per round survived, +2 for the last mole standing.'),
+      el('div', { class: 'spacer' }),
+      ctx.isHost ? el('button', { class: 'primary', text: 'Back to Lobby', onclick: () => socket.emit('play_again', { code: A.state.code, playerId: A.state.playerId }) }) : note('Waiting for the host.')
+    ];
   };
 
   function remainingText(r) {
@@ -355,14 +508,16 @@
       if (!first) chaosAlert();
     }
     if (r.phase !== O.key) {
-      if (r.phase === 'vote' && O.key === 'play') voteAlert();
+      if ((r.phase === 'vote' || r.phase === 'mole_vote') && O.key === 'play') voteAlert();
       if (r.phase === 'reveal') { O.crossed = new Set(); O.chaosAt = null; }
       if (r.phase === 'vote') O.vote = null;
       O.requestedVote = false;
       O.guessMode = false;
       O.key = r.phase;
     }
-    const container = el('div', { class: 'screen' }, [A.brand(), ...(PHASES[r.phase] || (() => []))(room, r, ctx)]);
+    if (r.mode === 'mole' && M.key !== r.phase + ':' + r.roundNum) { M.key = r.phase + ':' + r.roundNum; M.suspect = null; M.loc = null; }
+    const table = r.mode === 'mole' ? MOLE : PHASES;
+    const container = el('div', { class: 'screen' }, [A.brand(), ...(table[r.phase] || (() => []))(room, r, ctx)]);
     A.root.appendChild(container);
     if (r.phase !== 'results' && r.phase !== 'reveal') A.appendPeekFab(container);
   };

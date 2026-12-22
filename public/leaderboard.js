@@ -31,6 +31,7 @@
     if (game === 'offmap') {
       add('Times as the Weasel', s.asWeasel); add('Weasel wins', `${s.weaselWins} (${s.weaselWinPct}%)`); add('Caught', s.caught); add('Stole the win with a guess', s.steals);
       add('Crew wins', `${s.crewWins}/${s.crewGames}`); add('Voted for the right Weasel', `${s.correctVotes}/${s.votesCast} (${s.detectivePct}%)`);
+      if (s.moleGames) { add('Mole mode games', s.moleGames); add('Times as a mole', s.asMole); add('Votes on real moles', s.molesCaught); add('Location nailed', s.locationsNailed); }
     } else if (game === 'werewolf') {
       add('Times as a wolf', s.asWolf); add('Wolf wins', `${s.wolfWins} (${s.wolfWinPct}%)`); add('Village wins', `${s.villageWins}/${s.villageGames}`);
       add('Survived to the end', `${s.survived} (${s.survivalPct}%)`); add('Seer / Doctor', `${s.asSeer} / ${s.asDoctor}`); if (s.priestTurned) add('Priest turned wolf', s.priestTurned);
