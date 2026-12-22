@@ -131,8 +131,8 @@
     }
   }
 
-  const GAME_LABELS = { undercover: 'UNDERCOVER', offmap: 'THE WEASEL', clue: 'CLUE', target: 'HIT THE NUMBER', werewolf: 'WEREWOLF', calledshot: 'CALLED SHOT', codenames: 'CODENAMES', coup: 'COUP', liarsdice: 'LIAR\'S DICE', scatter: 'SCATTERGORIES', lying: 'LYING C*NT' };
-  const GAME_NAMES = { undercover: 'Undercover', offmap: 'The Weasel', clue: 'Clue', target: 'Hit the Number', werewolf: 'Werewolf', calledshot: 'Called Shot', codenames: 'Codenames', coup: 'Coup', liarsdice: 'Liar\'s Dice', scatter: 'Scattergories', lying: 'Lying C*nt' };
+  const GAME_LABELS = { undercover: 'UNDERCOVER', offmap: 'THE WEASEL', clue: 'CLUE', target: 'HIT THE NUMBER', werewolf: 'WEREWOLF', calledshot: 'CALLED SHOT', codenames: 'CODENAMES', coup: 'COUP', liarsdice: 'LIAR\'S DICE', scatter: 'SCATTERGORIES', lying: 'LYING C*NT', sketchy: 'SKETCHY' };
+  const GAME_NAMES = { undercover: 'Undercover', offmap: 'The Weasel', clue: 'Clue', target: 'Hit the Number', werewolf: 'Werewolf', calledshot: 'Called Shot', codenames: 'Codenames', coup: 'Coup', liarsdice: 'Liar\'s Dice', scatter: 'Scattergories', lying: 'Lying C*nt', sketchy: 'Sketchy' };
   const currentGame = () => (state.room && state.room.settings && state.room.settings.game) || 'undercover';
 
   function el(tag, attrs = {}, children = []) {
@@ -317,7 +317,7 @@
     screen([
       brand(),
       el('h1', { text: me ? 'Hey ' + me.name + '.' : 'Trust no one.' }),
-      el('p', { text: '11 games: Undercover, The Weasel, Clue, Werewolf, Codenames, Coup, Liar\'s Dice, Scattergories, Lying C*nt, Hit the Number and Called Shot. Host picks in the lobby. Everyone plays from their own phone.' }),
+      el('p', { text: '12 games: Undercover, The Weasel, Clue, Werewolf, Codenames, Coup, Liar\'s Dice, Scattergories, Lying C*nt, Sketchy, Hit the Number and Called Shot. Host picks in the lobby. Everyone plays from their own phone.' }),
       me ? el('div', { class: 'account-bar' }, [
         el('span', { text: 'Signed in as ' + me.email }),
         el('button', { class: 'ghost small', text: 'Profile', onclick: () => { state.view = 'profile'; state.error = ''; render(); } })
@@ -496,7 +496,7 @@
     children.push(list);
 
     const game = currentGame();
-    const minPlayers = game === 'werewolf' ? 5 : game === 'codenames' ? 4 : (game === 'calledshot' || game === 'coup' || game === 'liarsdice' || game === 'scatter') ? 2 : 3;
+    const minPlayers = game === 'werewolf' ? 5 : (game === 'codenames' || game === 'sketchy') ? 4 : (game === 'calledshot' || game === 'coup' || game === 'liarsdice' || game === 'scatter') ? 2 : 3;
     const startBtn = (label) => el('div', { class: 'stack top' }, [
       room.players.length < minPlayers ? el('p', { text: `Need at least ${minPlayers} players to start.` }) : null,
       el('button', {
@@ -537,6 +537,15 @@
       children.push(tt);
       children.push(el('div', { style: 'height:12px' }));
       children.push(startBtn('Start Lying C*nt'));
+    } else if (isHost && game === 'sketchy') {
+      const sk = room.settings.sketchy || { laps: 2 };
+      children.push(el('div', { class: 'settings-row' }, [el('div', {}, [el('div', { class: 'label', text: 'Laps' }), el('div', { class: 'sub', text: 'How many times around the table. One stroke each per lap.' })])]));
+      const lt = el('div', { class: 'diff-tabs' });
+      [1, 2, 3].forEach(v => lt.appendChild(el('button', { class: (sk.laps || 2) === v ? 'active' : '', text: v + (v === 1 ? ' lap' : ' laps'), onclick: () => updateSettings({ sketchy: { ...sk, laps: v } }) })));
+      children.push(lt);
+      children.push(el('p', { class: 'center-note', text: '4\u201310 players.' }));
+      if (room.players.length > 10) children.push(el('p', { class: 'error-text', text: 'Sketchy supports up to 10 players.' }));
+      children.push(startBtn('Start Sketchy'));
     } else if (isHost && game === 'scatter') {
       const sc = room.settings.scatter || { rounds: 3, time: 180 };
       const set = (patch) => updateSettings({ scatter: { ...sc, ...patch } });
@@ -985,6 +994,7 @@
     if (room.round.game === 'liarsdice') return 'liarsdice';
     if (room.round.game === 'scatter') return 'scatter';
     if (room.round.game === 'lying') return 'lying';
+    if (room.round.game === 'sketchy') return 'sketchy';
     return room.round.phase || 'reveal';
   }
 

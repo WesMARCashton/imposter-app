@@ -13,6 +13,7 @@
       case 'all': return [s.favourite ? `fav: ${s.favourite}` : null, `best streak ${s.streak.best}`, s.streak.current > 1 ? `\ud83d\udd25 ${s.streak.current} in a row` : null];
       case 'offmap': return [`Weasel ${s.weaselWins}/${s.asWeasel}`, `${s.steals} steal${s.steals === 1 ? '' : 's'}`, `detective ${s.detectivePct}%`];
       case 'werewolf': return [`Wolf ${s.wolfWins}/${s.asWolf}`, `survived ${s.survivalPct}%`];
+      case 'sketchy': return [`Fake ${s.fakeWins}/${s.asFake}`, `spotted the Fake ${s.spottedFake}`];
       case 'lying': return [`Striped ${s.stripedWins}/${s.asStriped}`, `survived ${s.survived}`];
       case 'undercover': return [`Imposter ${s.imposterWins}/${s.asImposter}`, s.asMrWhite ? `Mr. White ${s.mrWhiteWins}/${s.asMrWhite}` : null];
       case 'target': return [`Imposter ${s.imposterWins}/${s.asImposter}`];
@@ -35,6 +36,8 @@
     } else if (game === 'werewolf') {
       add('Times as a wolf', s.asWolf); add('Wolf wins', `${s.wolfWins} (${s.wolfWinPct}%)`); add('Village wins', `${s.villageWins}/${s.villageGames}`);
       add('Survived to the end', `${s.survived} (${s.survivalPct}%)`); add('Seer / Doctor', `${s.asSeer} / ${s.asDoctor}`); if (s.priestTurned) add('Priest turned wolf', s.priestTurned);
+    } else if (game === 'sketchy') {
+      add('Times as the Fake', s.asFake); add('Fake wins', `${s.fakeWins} (${s.fakeWinPct}%)`); add('Caught', s.fakeCaught); add('Caught but guessed the word', s.fakeSteals); add('Voted for the real Fake', s.spottedFake);
     } else if (game === 'lying') {
       add('Had the striped ball', s.asStriped); add('Striped wins', `${s.stripedWins} (${s.stripedWinPct}%)`); add('Survived', s.survived);
     } else if (game === 'undercover') {

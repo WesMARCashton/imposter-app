@@ -904,3 +904,41 @@ button.lb-row { width: 100%; text-align: left; color: var(--text); font: inherit
 .brand .leave-btn { white-space: nowrap; flex: none; padding: 6px 9px; }
 .brand .help-btn { min-width: 34px; padding: 6px 7px; }
 .brand { gap: 6px; }
+
+/* ---------- Sketchy ---------- */
+.sk-screen { gap: 10px; }
+.sk-canvas-wrap { width: 100%; max-width: 520px; margin: 0 auto; aspect-ratio: 1 / 1; border-radius: 14px; overflow: hidden; box-shadow: 0 4px 18px rgba(0,0,0,.35); border: 2px solid rgba(255,255,255,.18); background: #fffdf7; }
+.sk-canvas { width: 100%; height: 100%; display: block; touch-action: none; -webkit-user-select: none; user-select: none; }
+.sk-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.sk-cat-pill { background: rgba(255,255,255,.12); border-radius: 999px; padding: 5px 12px; font-weight: 700; letter-spacing: .02em; }
+.sk-lap { opacity: .8; font-size: 14px; }
+.sk-turn { text-align: center; font-size: 20px; font-weight: 800; padding: 6px; border-radius: 10px; }
+.sk-turn.mine { background: #ffd21f; color: #222; animation: skPulse 1.2s ease-in-out infinite; }
+@keyframes skPulse { 50% { transform: scale(1.03); } }
+#sk-hint.sk-warn { color: #ff8a80; font-weight: 700; }
+.sk-role { width: 100%; border-radius: 14px; padding: 14px; background: rgba(255,255,255,.08); border: 2px dashed rgba(255,255,255,.25); color: inherit; text-align: center; }
+.sk-role.open { border-style: solid; background: rgba(255,255,255,.14); }
+.sk-role.fake { background: rgba(229,57,53,.25); border-color: #e53935; }
+.sk-cat { font-size: 13px; text-transform: uppercase; letter-spacing: .1em; opacity: .75; }
+.sk-word { font-size: 28px; font-weight: 900; margin-top: 4px; }
+.sk-word.hidden { font-size: 16px; font-weight: 600; opacity: .7; }
+.sk-sub { font-size: 14px; opacity: .85; margin-top: 4px; }
+.sk-legend { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+.sk-chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: rgba(255,255,255,.08); font-size: 14px; }
+.sk-chip.on { background: rgba(255,255,255,.25); font-weight: 700; }
+.sk-chip i, .sk-vote i, .sk-tally-row i { width: 12px; height: 12px; border-radius: 50%; display: inline-block; flex: none; }
+.sk-votes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.sk-vote { display: flex; align-items: center; gap: 8px; justify-content: center; padding: 12px 8px; border-radius: 12px; background: rgba(255,255,255,.08); color: inherit; border: 2px solid transparent; font-weight: 700; }
+.sk-vote.picked { border-color: #ffd21f; background: rgba(255,210,31,.18); }
+.sk-timer { text-align: center; font-size: 34px; font-weight: 900; }
+.sk-guess { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.sk-result { text-align: center; padding: 14px; border-radius: 14px; }
+.sk-result.win { background: rgba(67,160,71,.25); }
+.sk-result.lose { background: rgba(229,57,53,.22); }
+.sk-result-big { font-size: 24px; font-weight: 900; margin-bottom: 4px; }
+.sk-reveal { display: flex; flex-direction: column; gap: 4px; text-align: center; font-size: 17px; }
+.sk-tally { display: flex; flex-direction: column; gap: 4px; }
+.sk-tally-row { display: grid; grid-template-columns: 14px 1fr auto; column-gap: 8px; align-items: center; padding: 6px 10px; border-radius: 10px; background: rgba(255,255,255,.06); }
+.sk-tally-row.fake { background: rgba(229,57,53,.2); font-weight: 700; }
+.sk-tally-n { font-weight: 700; }
+.sk-tally-for { grid-column: 2 / 4; font-size: 13px; opacity: .7; }
