@@ -652,7 +652,7 @@
       if (room.players.length > 6) children.push(el('p', { class: 'error-text', text: 'Clue supports up to 6 players.' }));
       children.push(startBtn('Start Clue'));
     } else if (isHost && game === 'offmap') {
-      const om = room.settings.offmap || { chaos: false, chaosDelay: 10, chaosWait: true, decoy: false, mole: false, moles: 1 };
+      const om = room.settings.offmap || { chaos: false, chaosDelay: 10, chaosWait: true, decoy: false, mole: false, moles: 1, agent: false };
       // Mole mode (reverse): a few hidden moles know the location; replaces the single Weasel
       const swM = el('label', { class: 'switch' });
       const cbM = el('input', { type: 'checkbox' }); cbM.checked = !!om.mole;
@@ -675,6 +675,13 @@
         ]));
       }
       if (!om.mole) {
+      const swA = el('label', { class: 'switch' });
+      const cbA = el('input', { type: 'checkbox' }); cbA.checked = !!om.agent;
+      cbA.addEventListener('change', () => updateSettings({ offmap: { ...om, agent: cbA.checked } }));
+      swA.appendChild(cbA); swA.appendChild(el('span', { class: 'track' }));
+      children.push(el('div', { class: 'settings-row' }, [
+        el('div', {}, [el('div', { class: 'label', text: '\ud83d\udd75\ufe0f Double Agent' }), el('div', { class: 'sub', text: room.players.length < 5 ? 'Needs 5+ players (off until then).' : 'One crew member secretly knows the Weasel and wins with them.' })]), swA
+      ]));
       const swD = el('label', { class: 'switch' });
       const cbD = el('input', { type: 'checkbox' }); cbD.checked = !!om.decoy;
       cbD.addEventListener('change', () => updateSettings({ offmap: { ...om, decoy: cbD.checked, chaos: cbD.checked ? false : om.chaos } }));

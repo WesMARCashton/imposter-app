@@ -62,6 +62,12 @@
           'The most-voted player is out, Weasel or not, with a big reveal. A tie means nobody goes. Keep going until no Weasels are left.',
           'Scoring, everyone for themselves: +1 every time you vote for a real Weasel, +3 if your last guess at the Weasels\u2019 location is right. Weasels get +1 for every round they survive and +2 for the last one standing.'
         ]],
+        ['\ud83d\udd75\ufe0f Double Agent (optional, 5+ players)', [
+          'One crew member is secretly the Double Agent. Their card shows who the Weasel is, but not the location.',
+          'They act like crew and steer the vote away from the Weasel. If the Weasel wins, the Double Agent wins too. The Weasel doesn\u2019t know who their Double Agent is.',
+          'With Chaos, the Double Agent stays the same person (never the Weasel) and their phone buzzes with the new Weasel\u2019s name.',
+          'Bonus round after the result: everyone votes on who the Double Agent was. Name them and you get +1. If they slip away (wrong pick or a tie), the Double Agent gets +2.'
+        ]],
         ['\ud83c\udfad Decoy mode (optional)', [
           'The Weasel doesn\u2019t know they\u2019re the Weasel. They get a location and job like everyone else, but their location is a similar, wrong one (Pharmacy instead of Hospital).',
           'Everyone, the Weasel included, is hunting for the odd one out. Can\u2019t be combined with Chaos mode.',

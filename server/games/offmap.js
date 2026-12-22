@@ -18,7 +18,8 @@ let broadcast = () => {};
 function init(socketIo, broadcastFn) { io = socketIo; broadcast = broadcastFn; mole.init(socketIo, broadcastFn); }
 const isMole = (room) => !!(room.round && room.round.mode === 'mole');
 // No round timer: the host calls the vote or a majority asks for one.
-function defaultSettings() { return { chaos: false, chaosDelay: 10, chaosWait: true, decoy: false, mole: false, moles: 1 }; }
+function defaultSettings() { return { chaos: false, chaosDelay: 10, chaosWait: true, decoy: false, mole: false, moles: 1, agent: false }; }
+const AGENT_MIN_PLAYERS = 5;
 function sanitizeSettings(s) {
   s = s || {};
   const d = parseInt(s.chaosDelay, 10);
@@ -30,7 +31,7 @@ function sanitizeSettings(s) {
   const moleMode = !!s.mole;
   const m = parseInt(s.moles, 10);
   const decoy = !!s.decoy && !moleMode;
-  return { chaos: !!s.chaos && !decoy && !moleMode, chaosDelay: d === 0 || (d >= 3 && d <= 20) ? d : 10, chaosWait: s.chaosWait !== false, decoy, mole: moleMode, moles: m >= 1 && m <= 3 ? m : 1 };
+  return { chaos: !!s.chaos && !decoy && !moleMode, chaosDelay: d === 0 || (d >= 3 && d <= 20) ? d : 10, chaosWait: s.chaosWait !== false, decoy, mole: moleMode, moles: m >= 1 && m <= 3 ? m : 1, agent: !!s.agent && !moleMode };
 }
 // Chaos lands chaosDelay seconds after the tap (host sets 3-20s); a vote opening in that window cancels it.
 const socketOf = (room, id) => { const p = room.players.find(x => x.id === id); return p && p.socketId; };
@@ -99,11 +100,17 @@ function start(room) {
   room.offmapRecentSpies = [...(room.offmapRecentSpies || []), spyId].slice(-4);
   const s = sanitizeSettings(room.settings.offmap);
   const d = deal(room, ids, spyId, s.decoy);
+  // Double Agent: a crew member who knows who the Weasel is (not the location) and wins with them
+  const agentPool = ids.filter(id => id !== spyId);
+  const agentId = s.agent && ids.length >= AGENT_MIN_PLAYERS ? agentPool[Math.floor(Math.random() * agentPool.length)] : null;
 
   room.round = {
     game: 'offmap',
     phase: 'reveal',
     spyId,
+    agentId,
+    agentVotes: {},
+    agentResult: null,
     location: d.location,
     board: d.board,
     pausedRemaining: null,
@@ -153,8 +160,12 @@ function sendRole(room, id) {
   const sid = socketOf(room, id);
   if (!sid) return;
   const isSpy = id === r.spyId;
+  if (r.agentId && id === r.agentId) {
+    io.to(sid).emit('your_role', { game: 'offmap', spy: false, agent: true, weaselName: r.names[r.spyId], weaselId: r.spyId, location: null, job: null, canChaos: false, chaosStage: 0, serverNow: Date.now() });
+    return;
+  }
   // Decoy mode: the Weasel looks like crew (with the decoy location) until they're caught or the round ends
-  const hidden = isSpy && r.decoy && !['spy_guess', 'results'].includes(r.phase);
+  const hidden = isSpy && r.decoy && !['spy_guess', 'agent_vote', 'results'].includes(r.phase);
   const spy = isSpy && !hidden;
   const stage = isSpy && !hidden ? chaosStage(r) : 0;
   io.to(sid).emit('your_role', {
@@ -215,7 +226,8 @@ function fireChaos(room) {
   const ids = room.players.map(p => p.id);
   const old = r.spyId;
   // Fully random re-pick across everyone (the old Weasel has the same 1-in-N chance as anyone)
-  const spyId = ids[Math.floor(Math.random() * ids.length)];
+  const pickFrom = ids.filter(id => id !== r.agentId);
+  const spyId = pickFrom[Math.floor(Math.random() * pickFrom.length)];
   const d = deal(room, ids, spyId, false);
   Object.assign(r, { spyId, location: d.location, board: d.board, jobs: d.jobs });
   // Fairness history tracks who ended up as the Weasel
@@ -291,6 +303,8 @@ function advance(room) {
     openVote(room);
   } else if (r.phase === 'vote') {
     tally(room);
+  } else if (r.phase === 'agent_vote') {
+    closeAgentVote(room);
   }
 }
 
@@ -341,15 +355,49 @@ function finish(room, winner, reason) {
   clearTimer(r);
   if (r.chaosTimer) { clearTimeout(r.chaosTimer); r.chaosTimer = null; }
   r.result = { winner, reason };
-  r.phase = 'results';
+  // Double Agent bonus round: before results, everyone votes on who was covering for the Weasel
+  const agentHere = r.agentId && room.players.some(p => p.id === r.agentId) && room.players.length >= 3;
+  if (agentHere && !['spy_left', 'no_crew'].includes(reason)) r.agentVotes = {}, r.phase = 'agent_vote';
+  else r.phase = 'results';
   if (r.decoy) sendRole(room, r.spyId);
+}
+
+// Bonus vote: who was the Double Agent? The Weasel is already revealed, so they can't be picked.
+function agentVote(room, playerId, targetId) {
+  const r = room.round;
+  if (!r || r.phase !== 'agent_vote') return;
+  if (!room.players.some(p => p.id === playerId) || !room.players.some(p => p.id === targetId)) return;
+  if (playerId === targetId || targetId === r.spyId) return;
+  r.agentVotes[playerId] = targetId;
+  if (room.players.every(p => r.agentVotes[p.id])) closeAgentVote(room);
+}
+function closeAgentVote(room) {
+  const r = room.round;
+  if (!r || r.phase !== 'agent_vote') return;
+  const counts = {};
+  Object.values(r.agentVotes).forEach(t => { counts[t] = (counts[t] || 0) + 1; });
+  const max = Math.max(0, ...Object.values(counts));
+  const top = Object.keys(counts).filter(id => counts[id] === max);
+  const caught = max > 0 && top.length === 1 && top[0] === r.agentId;
+  // Crew who named the right person get +1; an Agent who slips away gets +2
+  const spotted = Object.keys(r.agentVotes).filter(v => r.agentVotes[v] === r.agentId && v !== r.spyId);
+  r.agentResult = { caught, counts, spotted, topId: top.length === 1 ? top[0] : null };
+  r.phase = 'results';
 }
 
 function onPlayerRemoved(room, id) {
   if (isMole(room)) return mole.onPlayerRemoved(room, id);
   const r = room.round;
   if (!r || r.game !== 'offmap' || r.phase === 'results') return;
+  if (r.phase === 'agent_vote') {
+    delete r.agentVotes[id];
+    Object.keys(r.agentVotes).forEach(v => { if (r.agentVotes[v] === id) delete r.agentVotes[v]; });
+    if (id === r.agentId) { r.agentResult = { caught: false, counts: {}, spotted: [], left: true }; r.phase = 'results'; return; }
+    if (room.players.every(p => r.agentVotes[p.id])) closeAgentVote(room);
+    return;
+  }
   if (id === r.spyId) return finish(room, 'crew', 'spy_left');
+  if (id === r.agentId) r.agentLeft = true;
   delete r.votes[id];
   r.voteRequests = (r.voteRequests || []).filter(x => x !== id);
   if (r.phase === 'play' && r.voteRequests.length && r.voteRequests.length >= votesNeeded(room)) openVote(room);
@@ -378,11 +426,16 @@ function publicState(room) {
     chaosAt: r.chaosAt || null,
     chaosCount: r.chaosCount || 0,
     decoy: !!r.decoy,
+    agentOn: !!r.agentId,
     voteUnlockAt: r.voteUnlockAt || null,
     accusedId: r.phase === 'spy_guess' ? r.accusedId : null,
     accusedName: r.phase === 'spy_guess' ? r.names[r.accusedId] : null,
     result: null
   };
+  if (r.phase === 'agent_vote') {
+    s.agentVotedIds = Object.keys(r.agentVotes);
+    s.pre = { winner: r.result.winner, reason: r.result.reason, spyId: r.spyId, spyName: r.names[r.spyId], location: r.location, spyGuess: r.spyGuess || null, accusedName: r.accusedId ? r.names[r.accusedId] : null };
+  }
   if (r.phase === 'results') {
     s.result = {
       ...r.result,
@@ -394,8 +447,9 @@ function publicState(room) {
       chaosCount: r.chaosCount || 0,
       decoyLocation: r.decoy ? r.decoyLocation : null,
       chaosBlocked: !!r.chaosBlocked,
+      agent: r.agentId ? { id: r.agentId, name: r.names[r.agentId], ...(r.agentResult || { caught: false, counts: {}, spotted: [], skipped: true }), spottedNames: ((r.agentResult || {}).spotted || []).map(x => r.names[x]) } : null,
       accusedName: r.accusedId ? r.names[r.accusedId] : null,
-      roles: Object.keys(r.names).map(id => ({ id, name: r.names[id], job: id === r.spyId ? (r.decoy ? 'WEASEL (thought: ' + r.spyJob + ')' : 'WEASEL') : r.jobs[id], votes: (r.voteCounts || {})[id] || 0 }))
+      roles: Object.keys(r.names).map(id => ({ id, name: r.names[id], job: id === r.spyId ? (r.decoy ? 'WEASEL (thought: ' + r.spyJob + ')' : 'WEASEL') : id === r.agentId ? 'DOUBLE AGENT' : r.jobs[id], votes: (r.voteCounts || {})[id] || 0 }))
     };
   }
   return s;
@@ -403,6 +457,6 @@ function publicState(room) {
 
 module.exports = {
   moleVote: (room, id, suspect, loc) => { if (isMole(room)) mole.castVote(room, id, suspect, loc); },
-  init, defaultSettings, sanitizeSettings, start, advance, cancelVote, requestVote, vote, spyGuess, causeChaos,
+  agentVote, init, defaultSettings, sanitizeSettings, start, advance, cancelVote, requestVote, vote, spyGuess, causeChaos,
   resendPrivate, onPlayerRemoved, publicState, cleanup, MIN_PLAYERS, TIMER_OPTIONS, _test: { fireChaos }
 };
