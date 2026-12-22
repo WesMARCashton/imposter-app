@@ -65,7 +65,7 @@ function start(room) {
     seerResults: [],
     priestSwap: null, // { priestId, wolfId } if the night-1 swap happened
     // Alpha Wolf: one wolf can, once per game (night 2+), convert the victim instead of killing them.
-    // Penalty: the Alpha can't vote the next day.
+    // Penalty: the Alpha's vote the next day secretly doesn't count (they still vote, nobody can tell).
     alphaId: s.alpha && ids.length >= ALPHA_MIN_PLAYERS ? ids[0] : null,
     alphaUsed: false,
     alphaConvert: null, // { id, from, saved }
@@ -255,17 +255,19 @@ function resolveNight(room) {
 // ---------- day ----------
 function dayVote(room, id, target) {
   const r = room.round;
-  if (!r || r.phase !== 'day' || !r.alive.includes(id) || r.muzzled === id) return;
+  if (!r || r.phase !== 'day' || !r.alive.includes(id)) return;
   if (target !== 'skip' && (!r.alive.includes(target) || target === id)) return;
   r.votes[id] = target;
   if (voters(r).every(x => r.votes[x])) tallyDay(room);
 }
 
-const voters = (r) => r.alive.filter(x => x !== r.muzzled);
+const voters = (r) => r.alive;
 
 function tallyDay(room) {
   const r = room.round;
-  const { counts, top } = plurality(r.votes);
+  // The muzzled Alpha's vote is cast like everyone else's, but left out of the count
+  const counted = Object.fromEntries(Object.entries(r.votes).filter(([k]) => k !== r.muzzled));
+  const { counts, top } = plurality(counted);
   let out = null;
   if (top.length === 1 && top[0] !== 'skip') out = top[0];
   r.lynch = {
@@ -331,8 +333,6 @@ function publicState(room) {
     dawn: r.dawn ? { victimName: r.dawn.victimName, saved: r.dawn.saved, noKill: r.dawn.noKill, suspect: r.dawn.suspect } : null,
     votedIds: r.phase === 'day' ? Object.keys(r.votes) : [],
     alphaOn: !!r.alphaId,
-    muzzledId: r.phase === 'day' ? r.muzzled : null,
-    muzzledName: r.phase === 'day' && r.muzzled ? r.names[r.muzzled] : null,
     voterCount: voters(r).length,
     lynch: r.lynch ? { id: r.lynch.id, name: r.lynch.name, reason: r.lynch.reason, counts: r.lynch.counts } : null,
     result: r.result
