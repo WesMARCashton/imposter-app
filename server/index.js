@@ -337,6 +337,7 @@ io.on('connection', (socket) => {
   modAction('lying', 'lc_closevote', (room) => lying.closeVote(room), true);
   modAction('lying', 'lc_next', (room) => lying.next(room), true);
   modAction('werewolf', 'ww_advance', (room) => werewolf.advance(room), true);
+  modAction('werewolf', 'ww_alpha', (room, d) => werewolf.alphaMode(room, d.playerId, d.on));
   modAction('werewolf', 'ww_night', (room, d) => werewolf.nightPick(room, d.playerId, d.target));
   modAction('werewolf', 'ww_vote', (room, d) => werewolf.dayVote(room, d.playerId, d.target));
   modAction('werewolf', 'ww_chat', (room, d) => werewolf.packChat(room, d.playerId, d.msg));

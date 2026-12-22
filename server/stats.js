@@ -83,7 +83,8 @@ function outcomes(room) {
         const wolf = role === 'wolf';
         const won = wolf ? res.winner === 'wolves' : res.winner === 'village';
         const sw = r.priestSwap || {};
-        return { id, won, role, extra: { survived: r.alive.includes(id), converted: sw.priestId === id, cured: sw.wolfId === id } };
+        const ac = r.alphaConvert && !r.alphaConvert.saved ? r.alphaConvert.id : null;
+        return { id, won, role, extra: { survived: r.alive.includes(id), converted: sw.priestId === id, cured: sw.wolfId === id, alpha: r.alphaId === id, alphaUsed: r.alphaId === id && !!r.alphaUsed, bitten: ac === id } };
       });
     }
     case 'sketchy': {
@@ -210,7 +211,9 @@ function gameStats(game, rows) {
       villageGames: g - wo.length, villageWins: w - wins(wo),
       survived: rows.filter(x => x.extra && x.extra.survived).length, survivalPct: pct(rows.filter(x => x.extra && x.extra.survived).length, g),
       asSeer: by('seer').length, asDoctor: by('doctor').length,
-      priestTurned: rows.filter(x => x.extra && x.extra.converted).length
+      priestTurned: rows.filter(x => x.extra && x.extra.converted).length,
+      asAlpha: rows.filter(x => x.extra && x.extra.alpha).length, alphaWins: rows.filter(x => x.extra && x.extra.alpha && x.won).length,
+      bittenByAlpha: rows.filter(x => x.extra && x.extra.bitten).length
     });
   } else if (game === 'sketchy') {
     const fk = by('fake');

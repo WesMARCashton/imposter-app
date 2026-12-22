@@ -23,12 +23,13 @@ let io = null;
 let broadcast = () => {};
 function init(socketIo, broadcastFn) { io = socketIo; if (broadcastFn) broadcast = broadcastFn; }
 
-function defaultSettings() { return { wolves: 0, seer: true, doctor: true, hunt: 45, priest: false }; }
+function defaultSettings() { return { wolves: 0, seer: true, doctor: true, hunt: 45, priest: false, alpha: false }; }
+const ALPHA_MIN_PLAYERS = 7;
 function sanitizeSettings(s) {
   s = s || {};
   const w = parseInt(s.wolves, 10);
   const h = parseInt(s.hunt, 10);
-  return { wolves: [0, 1, 2, 3].includes(w) ? w : 0, seer: s.seer !== false, doctor: s.doctor !== false, hunt: HUNT_OPTIONS.includes(h) ? h : 45, priest: !!s.priest };
+  return { wolves: [0, 1, 2, 3].includes(w) ? w : 0, seer: s.seer !== false, doctor: s.doctor !== false, hunt: HUNT_OPTIONS.includes(h) ? h : 45, priest: !!s.priest, alpha: !!s.alpha };
 }
 const autoWolves = (n) => (n >= 10 ? 3 : n >= 7 ? 2 : 1);
 
@@ -63,6 +64,12 @@ function start(room) {
     lastProtected: null,
     seerResults: [],
     priestSwap: null, // { priestId, wolfId } if the night-1 swap happened
+    // Alpha Wolf: one wolf can, once per game (night 2+), convert the victim instead of killing them.
+    // Penalty: the Alpha can't vote the next day.
+    alphaId: s.alpha && ids.length >= ALPHA_MIN_PLAYERS ? ids[0] : null,
+    alphaUsed: false,
+    alphaConvert: null, // { id, from, saved }
+    muzzled: null,
     dawn: null,
     votes: {},
     lynch: null,
@@ -84,7 +91,11 @@ function privateState(room, id) {
     nightDone: false,
     wolfVotes: [],
     seerResults: role === 'seer' ? r.seerResults : [],
-    lastProtectedId: role === 'doctor' ? r.lastProtected : null
+    lastProtectedId: role === 'doctor' ? r.lastProtected : null,
+    isAlpha: id === r.alphaId,
+    canConvert: canConvert(r, id),
+    convertOn: !!(n && n.convert && id === r.alphaId),
+    muzzled: r.muzzled === id
   };
   if (n) {
     out.nightDone = n.done.includes(id);
@@ -98,6 +109,15 @@ function privateState(room, id) {
     }
   }
   return out;
+}
+
+function canConvert(r, id) { return !!(r.alphaId && id === r.alphaId && !r.alphaUsed && r.alive.includes(id) && isWolf(r, id) && r.dayNum >= 1); }
+
+// Alpha flips their night move between Kill and Convert. The rest of the pack isn't told.
+function alphaMode(room, id, on) {
+  const r = room.round;
+  if (!r || r.phase !== 'night' || !canConvert(r, id)) return;
+  r.night.convert = !!on;
 }
 
 function syncPrivate(room) {
@@ -118,7 +138,7 @@ function startNight(room) {
   const r = room.round;
   clearTimer(r);
   r.night = { picks: {}, done: [], chat: [], endsAt: r.huntSecs ? Date.now() + r.huntSecs * 1000 : null };
-  r.dawn = null; r.lynch = null; r.votes = {};
+  r.dawn = null; r.lynch = null; r.votes = {}; r.muzzled = null;
   r.phase = 'night';
   if (r.huntSecs) {
     const night = r.night;
@@ -209,6 +229,18 @@ function resolveNight(room) {
     r.dawn.noKill = true;
     room.players.forEach(p => resendPrivate(room, p.id));
     [victim, turned].forEach(id => { const sid = socketOf(room, id); if (sid) io.to(sid).emit('ww_converted', { role: r.roles[id] }); });
+  } else if (victim && n.convert && canConvert(r, r.alphaId)) {
+    // Alpha convert: power is spent either way. The Doctor's save blocks it.
+    r.alphaUsed = true;
+    r.muzzled = r.alphaId;
+    if (victim === doctorPick) r.alphaConvert = { id: victim, from: r.roles[victim], saved: true };
+    else {
+      r.alphaConvert = { id: victim, from: r.roles[victim], saved: false };
+      r.roles[victim] = 'wolf';
+      r.dawn.noKill = true;
+      room.players.forEach(p => resendPrivate(room, p.id));
+      const sid = socketOf(room, victim); if (sid) io.to(sid).emit('ww_converted', { role: 'wolf', by: 'alpha' });
+    }
   } else if (victim && victim !== doctorPick) {
     r.alive = r.alive.filter(x => x !== victim);
     Object.assign(r.dawn, { victimId: victim, victimName: r.names[victim], victimRole: ROLE_NAMES[r.roles[victim]] });
@@ -223,11 +255,13 @@ function resolveNight(room) {
 // ---------- day ----------
 function dayVote(room, id, target) {
   const r = room.round;
-  if (!r || r.phase !== 'day' || !r.alive.includes(id)) return;
+  if (!r || r.phase !== 'day' || !r.alive.includes(id) || r.muzzled === id) return;
   if (target !== 'skip' && (!r.alive.includes(target) || target === id)) return;
   r.votes[id] = target;
-  if (r.alive.every(x => r.votes[x])) tallyDay(room);
+  if (voters(r).every(x => r.votes[x])) tallyDay(room);
 }
+
+const voters = (r) => r.alive.filter(x => x !== r.muzzled);
 
 function tallyDay(room) {
   const r = room.round;
@@ -253,7 +287,7 @@ function checkWin(room) {
 function finish(room, winner) {
   const r = room.round;
   clearTimer(r);
-  r.result = { winner, priestSwap: r.priestSwap ? { priest: r.names[r.priestSwap.priestId], wolf: r.names[r.priestSwap.wolfId] } : null };
+  r.result = { winner, alpha: r.alphaId ? { name: r.names[r.alphaId], used: r.alphaUsed, convertedName: r.alphaConvert ? r.names[r.alphaConvert.id] : null, from: r.alphaConvert ? ROLE_NAMES[r.alphaConvert.from] : null, saved: !!(r.alphaConvert && r.alphaConvert.saved) } : null, priestSwap: r.priestSwap ? { priest: r.names[r.priestSwap.priestId], wolf: r.names[r.priestSwap.wolfId] } : null };
   // keep dawn/lynch info so the final screen can show what just happened
   r.phase = 'results';
 }
@@ -277,7 +311,7 @@ function onPlayerRemoved(room, id) {
   if (r.night) { delete r.night.picks[id]; r.night.done = r.night.done.filter(x => x !== id); updatePack(r); }
   checkWin(room);
   if (r.phase === 'night' && r.alive.length && r.alive.every(x => r.night.done.includes(x))) resolveNight(room);
-  if (r.phase === 'day' && r.alive.length && r.alive.every(x => r.votes[x])) tallyDay(room);
+  if (r.phase === 'day' && voters(r).length && voters(r).every(x => r.votes[x])) tallyDay(room);
 }
 
 function publicState(room) {
@@ -296,6 +330,10 @@ function publicState(room) {
     aliveCount: r.alive.length,
     dawn: r.dawn ? { victimName: r.dawn.victimName, saved: r.dawn.saved, noKill: r.dawn.noKill, suspect: r.dawn.suspect } : null,
     votedIds: r.phase === 'day' ? Object.keys(r.votes) : [],
+    alphaOn: !!r.alphaId,
+    muzzledId: r.phase === 'day' ? r.muzzled : null,
+    muzzledName: r.phase === 'day' && r.muzzled ? r.names[r.muzzled] : null,
+    voterCount: voters(r).length,
     lynch: r.lynch ? { id: r.lynch.id, name: r.lynch.name, reason: r.lynch.reason, counts: r.lynch.counts } : null,
     result: r.result
   };
@@ -303,6 +341,6 @@ function publicState(room) {
 }
 
 module.exports = {
-  init, defaultSettings, sanitizeSettings, start, advance, nightPick, dayVote, packChat, cleanup,
+  alphaMode, init, defaultSettings, sanitizeSettings, start, advance, nightPick, dayVote, packChat, cleanup,
   resendPrivate, syncPrivate, onPlayerRemoved, publicState, MIN_PLAYERS
 };
