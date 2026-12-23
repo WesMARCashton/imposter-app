@@ -88,6 +88,17 @@
     setTimeout(() => f.remove(), 3200);
   }
 
+  function reshuffleAlert() {
+    try { if (navigator.vibrate) navigator.vibrate([200, 80, 200, 80, 600]); } catch (e) { /* ignore */ }
+    const f = el('div', { class: 'om-flash om-chaos-flash' }, [
+      el('div', { class: 'om-chaos-swirl', text: '\ud83d\udd00' }),
+      el('div', { class: 'om-flash-text', text: 'RESHUFFLE!' }),
+      el('div', { class: 'om-chaos-sub', text: 'New locations, new jobs, new Weasels (same number, different people). Check your card.' })
+    ]);
+    document.body.appendChild(f);
+    setTimeout(() => f.remove(), 3200);
+  }
+
   const WEASEL_SVG = `
 <svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg" aria-label="Weasel">
   <defs><clipPath id="wz-clip"><circle cx="60" cy="60" r="55"/></clipPath></defs>
@@ -274,9 +285,9 @@
         el('div', { class: 'lc-stage-title', text: `${L.name} guessed right\u2026` }),
         el('div', { class: 'lc-ball om-mole-big', text: '\u23ea' }),
         el('div', { class: 'lc-verdict', text: 'THEY\u2019RE BACK!' }),
-        el('div', { class: 'lc-verdict-sub', text: L.id === ctx.me ? 'New secret card. Peek at it now: you might have switched sides.' : 'Nobody knows what they were, or what they are now.' })
+        el('div', { class: 'lc-verdict-sub', text: '\ud83d\udd00 Full reshuffle: new locations, new jobs, and the Weasels were re-dealt. Check your card.' })
       ]),
-      r.gameOver ? note('\ud83d\udc3e The Weasels are now half the table. Weasels win!') : null,
+      r.gameOver ? note(r.molesLeftNow === 0 ? 'The reshuffle dealt zero Weasels. Crew wins!' : '\ud83d\udc3e The reshuffle made the Weasels half the table. Weasels win!') : null,
       el('div', { class: 'spacer' }),
       ctx.isHost ? hostBtn(r.gameOver ? 'See the scores' : 'Next round') : note('Waiting for the host.')
     ];
@@ -616,6 +627,12 @@
       O.chaosAt = r.chaosAt;
       O.crossed = new Set(); O.vote = null; O.guessMode = false; O.requestedVote = false;
       if (!first) chaosAlert();
+    }
+    if (r.reshuffleAt && r.reshuffleAt !== O.reshuffleAt) {
+      const first = O.reshuffleAt === undefined && O.key === '';
+      O.reshuffleAt = r.reshuffleAt;
+      O.crossed = new Set(); M.suspect = null; M.loc = null;
+      if (!first) reshuffleAlert();
     }
     if (r.phase !== O.key) {
       if ((r.phase === 'vote' || r.phase === 'mole_vote') && O.key === 'play') voteAlert();

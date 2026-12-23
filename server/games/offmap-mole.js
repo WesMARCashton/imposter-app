@@ -26,19 +26,7 @@ function start(room, s, firstAskerId) {
   // Hidden count: the game secretly picks 1..max Weasels, so even the host doesn't know
   const count = s.hidden ? 1 + Math.floor(Math.random() * maxMoles(ids.length)) : Math.min(Math.max(1, s.moles || 1), maxMoles(ids.length));
   const moles = shuffle(ids).slice(0, count);
-  const pool = LOCATIONS.filter(l => l.name !== room.lastOffmapLocation);
-  const loc = pool[Math.floor(Math.random() * pool.length)];
-  room.lastOffmapLocation = loc.name;
-  // The Weasels' location: similar (same category) but different
-  const same = LOCATIONS.filter(l => l.cat === loc.cat && l !== loc);
-  const from = same.length ? same : LOCATIONS.filter(l => l !== loc);
-  const wloc = from[Math.floor(Math.random() * from.length)];
-  const others = shuffle(LOCATIONS.filter(l => l !== loc && l !== wloc)).slice(0, BOARD_SIZE - 2);
-  const board = shuffle([loc, wloc, ...others]).map(l => l.name).sort((a, b) => a.localeCompare(b));
-  const crewDeck = shuffle(loc.jobs), wDeck = shuffle(wloc.jobs);
-  const jobs = {};
-  let ci = 0, wi = 0;
-  ids.forEach(id => { jobs[id] = moles.includes(id) ? wDeck[wi++ % wDeck.length] : crewDeck[ci++ % crewDeck.length]; });
+  const { loc, wloc, board, jobs } = dealLocations(room, ids, moles);
   room.round = {
     game: 'offmap',
     mode: 'mole',
@@ -66,11 +54,32 @@ function start(room, s, firstAskerId) {
     cb: null,
     cbTimer: null,
     comebacks: [],
+    reshuffleAt: null,
+    reshuffles: 0,
     endVotes: {},
     result: null
   };
   room.phase = 'playing';
   room.players.forEach(p => sendRole(room, p.id));
+}
+
+// New crew location + similar Weasel location + board + jobs for the given players
+function dealLocations(room, ids, moles) {
+  const avoid = [room.lastOffmapLocation, room.round && room.round.location, room.round && room.round.weaselLocation];
+  const pool = LOCATIONS.filter(l => !avoid.includes(l.name));
+  const loc = pool[Math.floor(Math.random() * pool.length)];
+  room.lastOffmapLocation = loc.name;
+  // The Weasels' location: similar (same category) but different
+  const same = LOCATIONS.filter(l => l.cat === loc.cat && l !== loc && !avoid.includes(l.name));
+  const from = same.length ? same : LOCATIONS.filter(l => l !== loc);
+  const wloc = from[Math.floor(Math.random() * from.length)];
+  const others = shuffle(LOCATIONS.filter(l => l !== loc && l !== wloc)).slice(0, BOARD_SIZE - 2);
+  const board = shuffle([loc, wloc, ...others]).map(l => l.name).sort((a, b) => a.localeCompare(b));
+  const crewDeck = shuffle(loc.jobs), wDeck = shuffle(wloc.jobs);
+  const jobs = {};
+  let ci = 0, wi = 0;
+  ids.forEach(id => { jobs[id] = moles.includes(id) ? wDeck[wi++ % wDeck.length] : crewDeck[ci++ % crewDeck.length]; });
+  return { loc, wloc, board, jobs };
 }
 
 function sendRole(room, id) {
@@ -187,19 +196,28 @@ function comebackGuess(room, id, loc) {
   const answer = wasMole ? r.location : r.weaselLocation;
   if (loc !== answer) return eliminate(room, id, r.cb.tally, { missed: loc });
   clearCb(r);
-  // Back in, with a fresh coin-flip role. No reveal for anyone.
-  const nowMole = Math.random() < 0.5;
-  r.moles = r.moles.filter(x => x !== id);
-  if (nowMole) r.moles.push(id);
-  const locObj = LOCATIONS.find(l => l.name === (nowMole ? r.weaselLocation : r.location));
-  if (locObj) r.jobs[id] = locObj.jobs[Math.floor(Math.random() * locObj.jobs.length)];
+  // Back in, and the whole table is reshuffled: new locations, new jobs, and every player still in
+  // is re-dealt: same number of Weasels still in, but on random people. Eliminated players keep their revealed role.
+  // Points carry over.
+  const gone = r.moles.filter(x => !r.alive.includes(x));
+  const newMoles = shuffle(r.alive).slice(0, molesLeft(r).length);
+  const d = dealLocations(room, r.alive, newMoles);
+  r.moles = [...gone, ...newMoles];
+  r.location = d.loc.name;
+  r.weaselLocation = d.wloc.name;
+  r.board = d.board;
+  Object.assign(r.jobs, d.jobs);
+  r.lastGuess = {};
+  r.reshuffleAt = Date.now();
+  r.reshuffles++;
+  const nowMole = newMoles.includes(id);
   r.points[id] += PTS.comeback;
   r.comebacks.push({ id, round: r.roundNum, was: wasMole ? 'mole' : 'crew', now: nowMole ? 'mole' : 'crew' });
   r.last = { id, back: true, tally: r.cb.tally };
   r.cb = null;
   r.phase = 'mole_reveal';
   r.revealAt = Date.now();
-  sendRole(room, id);
+  r.alive.forEach(x => sendRole(room, x));
 }
 
 // Hidden count: after each elimination everyone still in taps Keep going or End game.
@@ -271,7 +289,7 @@ function publicState(room) {
     game: 'offmap', mode: 'mole', phase: r.phase, roundNum: r.roundNum, board: r.board, locations: r.board,
     moleCount: r.hidden && r.phase !== 'results' ? null : r.moles.length, molesLeft: r.phase === 'results' ? 0 : null,
     molesLeftNow: r.hidden && r.phase !== 'results' ? null : molesLeft(r).length,
-    hidden: r.hidden, comebackOn: r.comeback,
+    hidden: r.hidden, comebackOn: r.comeback, reshuffleAt: r.reshuffleAt,
     cb: r.phase === 'comeback' && r.cb ? { id: r.cb.id, name: r.names[r.cb.id], endsAt: r.cb.endsAt, tally: r.cb.tally } : null,
     endVoteCount: Object.keys(r.endVotes || {}).length,
     endVoted: Object.keys(r.endVotes || {}),
@@ -281,7 +299,7 @@ function publicState(room) {
     voteUnlockAt: r.voteUnlockAt, serverNow: Date.now(),
     voteRequestCount: r.voteRequests.length, voteRequestNeeded: votersNeeded(room),
     tieNote: r.tieNote,
-    gameOver: r.phase === 'mole_reveal' && (r.last && r.last.back ? weaselsWin(r) : ((!r.hidden && !molesLeft(r).length) || weaselsWin(r))),
+    gameOver: r.phase === 'mole_reveal' && (r.last && r.last.back ? ((!r.hidden && !molesLeft(r).length) || weaselsWin(r)) : ((!r.hidden && !molesLeft(r).length) || weaselsWin(r))),
     history: r.history.map(h => ({ round: h.round, name: r.names[h.id], mole: h.mole }))
   };
   if (r.phase === 'mole_reveal' || r.phase === 'results') { out.last = r.last ? { ...r.last, name: r.names[r.last.id] } : null; out.revealAt = r.revealAt; }
