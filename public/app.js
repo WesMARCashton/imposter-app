@@ -670,7 +670,7 @@
           sw.appendChild(cb); sw.appendChild(el('span', { class: 'track' }));
           return el('div', { class: 'settings-row' }, [el('div', {}, [el('div', { class: 'label', text: label }), el('div', { class: 'sub', text: sub })]), sw]);
         };
-        children.push(packToggle('comeback', '\u23ea Comeback', 'Voted out? 10 seconds to guess the other side\u2019s location. Right = back in with a new 50/50 role.'));
+        children.push(packToggle('comeback', '\u23ea Comeback', 'Voted out? 10 seconds to guess the other side\u2019s location. Right = back in, and the whole table is reshuffled.'));
         children.push(packToggle('hidden', '\u2753 Hidden count', 'The game secretly picks how many Weasels. After each elimination, everyone votes to keep going or end.'));
       }
       if (om.mole && !om.hidden) {
